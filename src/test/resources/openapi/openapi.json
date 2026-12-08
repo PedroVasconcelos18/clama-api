@@ -1398,6 +1398,9 @@
       },
       "PedidoDaConta" : {
         "properties" : {
+          "clamor" : {
+            "type" : "string"
+          },
           "criadoEm" : {
             "format" : "date-time",
             "type" : "string"

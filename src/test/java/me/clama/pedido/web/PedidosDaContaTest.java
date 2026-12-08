@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.ArrayList;
 import me.clama.conta.web.Navegador;
+import me.clama.pedido.interno.Pedido;
 import org.junit.jupiter.api.Test;
 
 class PedidosDaContaTest extends PedidoWebTeste {
@@ -78,5 +79,16 @@ class PedidosDaContaTest extends PedidoWebTeste {
 		var u = logado();
 		pedido(u.id(), plano("Simples", 3000), relogio.instant());
 		assertThat(ids(u.nav().get("/api/conta/pedidos?from=ontem&to=31-12-2026"))).hasSize(1);
+	}
+
+	@Test
+	void clamorDoProprioPedidoAteAPurga() throws Exception {
+		var u = logado();
+		var t = relogio.instant();
+		salvar(Pedido.novo(new Pedido.Dados(u.id(), plano("Simples", 3000), null, 3000, "Maria Souza", "maria@exemplo.com",
+				"52998224725", null, null, null, "Minha mãe está doente", t, null, "1", null), hmac, t));
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("clamor").asString()).isEqualTo("Minha mãe está doente");
+		jdbc.update("update pedido set pedido_oracao = null"); // o que a purga faz
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("clamor").isNull()).isTrue();
 	}
 }
