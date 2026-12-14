@@ -285,7 +285,7 @@ class ConfirmacaoFreemiumTest {
 		var nav = anonimo();
 
 		exige(confirmar(nav, p.token()), 409, "freemium_ja_usado",
-				"Você já recebeu sua oração gratuita. Para fazer um novo pedido, escolha uma das contribuições.");
+				"A oração gratuita já foi usada com estes dados. Para fazer um novo pedido, escolha uma das contribuições.");
 
 		assertThat(contar("usuario where email = '" + email + "'")).as("sem conta").isZero();
 		assertThat(status(p.pedido())).isEqualTo(StatusPedido.AGUARDANDO_CONFIRMACAO_EMAIL);

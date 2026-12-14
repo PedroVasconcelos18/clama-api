@@ -288,7 +288,7 @@ class SubmitFreemiumTest {
 				"Você já tem um pedido aguardando confirmação. Confira seu e-mail para finalizar — se não achar, olha na aba de spam.");
 		jdbc.update("delete from pedido where id = ?", pendente);
 		// 7. bloqueio por e-mail ou CPF
-		var jaUsado = "Você já recebeu sua oração gratuita. Para fazer um novo pedido, escolha uma das contribuições.";
+		var jaUsado = "A oração gratuita já foi usada com estes dados. Para fazer um novo pedido, escolha uma das contribuições.";
 		exige(enviar(nav, corpo(email, CPF)), 409, "freemium_ja_usado", jaUsado);
 		jdbc.update("delete from freemium_bloqueio where cpf_hmac = ?", hmac.cpf(CPF));
 		// 8. limiar de IP (3 do mesmo IP na ultima hora)
@@ -313,12 +313,14 @@ class SubmitFreemiumTest {
 	}
 
 	@Test
-	void contaPeloCpfComDonoMesmoComMascaraEOutroEmail() throws Exception {
+	void soOCpfComDonoEJaUsadoNeutroMesmoComMascaraEOutroEmail() throws Exception {
 		var dono = Navegador.usuario(usuarios, encoder, email(), "senha-forte-123", Papel.CLIENTE);
 		var existente = pedidosApi.criarFreemium(novo(email(), "52998224725"), IP_DE_TESTE);
 		jdbc.update("update pedido set usuario_id = ? where id = ?", dono.getId(), existente);
 		jdbc.update("update pedido set status = 'CONFIRMACAO_EXPIRADA' where id = ?", existente); // a conta, nao o pedido, que barra
-		exige(enviar(anonimo(), corpo(email(), CPF)), 409, "conta_existente", null); // CPF com mascara
+		// o e-mail nao tem conta: nao diz que o CPF tem, nem manda entrar
+		exige(enviar(anonimo(), corpo(email(), CPF)), 409, "freemium_ja_usado",
+				"A oração gratuita já foi usada com estes dados. Para fazer um novo pedido, escolha uma das contribuições."); // CPF com mascara
 	}
 
 	@Test

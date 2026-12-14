@@ -23,6 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ContaApi {
 
+	/** Mensagem pastoral do 409 {@code conta_existente}: o e-mail ja tem conta (freemium e doacao anonima). */
+	public static final String JA_TEM_CONTA = "Você já tem conta com a gente. Entre para fazer um novo pedido. Se ainda não criou sua senha, use \"Esqueci minha senha\" na tela de entrar.";
+
 	private final UsuarioRepository usuarios;
 	private final Clock relogio;
 	private final AdminDeUsuariosServico admin;

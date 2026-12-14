@@ -41,6 +41,24 @@ class DoacaoTest extends PedidoWebTeste {
 	}
 
 	@Test
+	void emailComContaE409ContaExistenteSemCriarNadaMasLogadoPassa() throws Exception {
+		var inst = instituicao("Casa", true);
+		turnstileAprova(true);
+		plano("Simples", 3000);
+		var dona = logado();
+
+		var res = anonimo().post("/api/doacoes", json(com(doacao(), "instituicao", inst, "email", dona.email().toUpperCase())));
+
+		assertThat(res.statusCode()).isEqualTo(409);
+		assertThat(corpo(res).get("codigo").asString()).isEqualTo("conta_existente");
+		assertThat(corpo(res).get("mensagemPastoral").asString()).isEqualTo(me.clama.conta.ContaApi.JA_TEM_CONTA);
+		assertThat(jdbc.queryForObject("select count(*) from pedido", Integer.class)).isZero();
+		// logado, o pedido pago com o proprio e-mail segue igual
+		var logado = dona.nav().post("/api/pedidos", json(com(corpo(), "instituicao", inst, "email", dona.email())));
+		assertThat(logado.statusCode()).as(logado.body()).isEqualTo(201);
+	}
+
+	@Test
 	void doacaoSemInstituicaoE400() throws Exception {
 		turnstileAprova(true);
 		var res = anonimo().post("/api/doacoes", json(com(doacao(), "valorCentavos", 3000)));

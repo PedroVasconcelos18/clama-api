@@ -17,10 +17,10 @@ import me.clama.infra.web.ErroDeNegocio;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-/** Os 4 validadores do AUTH_PASSWORD_VALIDATORS do Django, na mesma ordem e com as mesmas mensagens pt-BR. */
+/** Os 4 validadores do AUTH_PASSWORD_VALIDATORS do Django, na mesma ordem e com as mensagens pt-BR (a de similaridade reescrita). */
 @Component
 public class ValidadorDeSenha {
-	private static final String PARECIDA = "A senha é muito parecida com E-mail";
+	private static final String PARECIDA = "A senha está muito parecida com o seu e-mail. Escolha outra.";
 	private static final String CURTA = "Esta senha é muito curta. Ela precisa conter pelo menos 8 caracteres.";
 	private static final String COMUM = "Esta senha é muito comum.";
 	private static final String NUMERICA = "Esta senha é inteiramente numérica.";

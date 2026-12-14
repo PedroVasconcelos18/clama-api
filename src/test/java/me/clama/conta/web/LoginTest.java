@@ -126,8 +126,8 @@ class LoginTest {
 			var res = nav.login(tentativa[0], tentativa[1]);
 			assertThat(res.statusCode()).as(tentativa[0]).isEqualTo(401);
 			assertThat(json(res).get("codigo").asString()).isEqualTo("credenciais_invalidas");
-			assertThat(json(res).get("detail").asString()).isEqualTo("Email ou senha inválidos.");
-			assertThat(json(res).get("mensagemPastoral").asString()).isEqualTo("Email ou senha inválidos.");
+			assertThat(json(res).get("detail").asString()).isEqualTo("E-mail ou senha inválidos.");
+			assertThat(json(res).get("mensagemPastoral").asString()).isEqualTo("E-mail ou senha inválidos.");
 			assertThat(nav.cookie("SESSION")).isNull();
 		}
 	}

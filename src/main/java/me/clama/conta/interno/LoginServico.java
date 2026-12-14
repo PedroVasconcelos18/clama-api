@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class LoginServico {
 
-	static final String MENSAGEM = "Email ou senha inválidos.";
+	static final String MENSAGEM = "E-mail ou senha inválidos.";
 
 	private final UsuarioRepository usuarios;
 	private final PasswordEncoder senhas;

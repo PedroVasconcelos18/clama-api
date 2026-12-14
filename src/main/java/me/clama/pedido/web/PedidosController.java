@@ -104,8 +104,10 @@ class PedidosController {
 		var plano = catalogo.planos(List.of(p.planoId())).get(p.planoId());
 		var creditos = p.status() == StatusPedido.ERRO && "credit_balance".equals(p.ultimoErro());
 		var oracao = oracaoVisivel(p.status()) ? pedidos.oracaoDe(p.id()).orElse(null) : null; // so entao decifra
+		var nome = pedidos.nomes(List.of(p.id())).getFirst().nome(); // decifra so o nome
+		var primeiro = nome == null || nome.isBlank() ? null : nome.strip().split("\\s+")[0];
 		return new StatusPublico(p.id(), p.status(), plano == null ? null : plano.nome(), p.instituicaoId(),
-				p.valorCentavos(), p.criadoEm(), creditos ? MENSAGEM_CREDITOS : null, oracao);
+				p.valorCentavos(), p.criadoEm(), creditos ? MENSAGEM_CREDITOS : null, oracao, primeiro);
 	}
 
 	/** Pedidos do logado, mais recentes primeiro; {@code from} e {@code to} sao dias (AAAA-MM-DD) em Sao Paulo, inclusivos. */

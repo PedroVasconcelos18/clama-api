@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import me.clama.catalogo.CatalogoApi;
 import me.clama.catalogo.PlanoResumo;
+import me.clama.conta.ContaApi;
 import me.clama.infra.cripto.HmacDeIdentificador;
 import me.clama.infra.web.ErroDeCampo;
 import me.clama.infra.formato.Dinheiro;
@@ -35,13 +36,15 @@ public class CriacaoDePedido {
 	private final Clock relogio;
 	private final ApplicationEventPublisher eventos;
 	private final JobLembretePix lembrete;
+	private final ContaApi contas;
 	private final long valorMinimoCentavos;
 
 	CriacaoDePedido(PedidoRepository pedidos, CatalogoApi catalogo, HmacDeIdentificador hmac, Clock relogio,
-			ApplicationEventPublisher eventos, JobLembretePix lembrete,
+			ApplicationEventPublisher eventos, JobLembretePix lembrete, ContaApi contas,
 			@Value("${clama.pagamento.valor-minimo-centavos:100}") long valorMinimoCentavos) {
 		this.pedidos = pedidos;
 		this.lembrete = lembrete;
+		this.contas = contas;
 		this.catalogo = catalogo;
 		this.hmac = hmac;
 		this.relogio = relogio;
@@ -55,9 +58,15 @@ public class CriacaoDePedido {
 		return pago(usuarioId, n, n.plano(), ip);
 	}
 
-	/** Doacao anonima: o plano do corpo e ignorado, sempre inferido pelo valor; sem dono ate o pagamento. */
+	/**
+	 * Doacao anonima: o plano do corpo e ignorado, sempre inferido pelo valor; sem dono ate o pagamento. E-mail com conta
+	 * e 409 {@code conta_existente} (como no freemium): o pagamento vincularia o pedido de um estranho a essa conta.
+	 */
 	@Transactional
 	public Pedido criarDoacao(NovoPedido n, String ip) {
+		if (contas.existe(n.email())) {
+			throw new ErroDeNegocio(HttpStatus.CONFLICT, "conta_existente", "Já existe uma conta para estes dados", ContaApi.JA_TEM_CONTA);
+		}
 		return pago(null, n, null, ip);
 	}
 

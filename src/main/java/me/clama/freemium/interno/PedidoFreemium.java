@@ -21,9 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PedidoFreemium {
 
-	static final String JA_TEM_CONTA = "Você já tem conta com a gente. Entre para fazer um novo pedido. Se ainda não criou sua senha, use \"Esqueci minha senha\" na tela de entrar.";
 	static final String EM_ANDAMENTO = "Você já tem um pedido aguardando confirmação. Confira seu e-mail para finalizar — se não achar, olha na aba de spam.";
-	static final String JA_USOU = "Você já recebeu sua oração gratuita. Para fazer um novo pedido, escolha uma das contribuições.";
+	static final String JA_USOU = "A oração gratuita já foi usada com estes dados. Para fazer um novo pedido, escolha uma das contribuições.";
 
 	private final PedidoApi pedidos;
 	private final ContaApi contas;
@@ -54,8 +53,11 @@ public class PedidoFreemium {
 		var emailHmac = hmac.email(n.email());
 		var cpfHmac = hmac.cpf(n.cpfCnpj());
 		var agora = relogio.instant();
-		if (contas.existe(n.email()) || pedidos.cpfTemConta(cpfHmac)) { // 5
-			throw new ErroDeNegocio(HttpStatus.CONFLICT, "conta_existente", "Já existe uma conta para estes dados", JA_TEM_CONTA);
+		if (contas.existe(n.email())) { // 5
+			throw new ErroDeNegocio(HttpStatus.CONFLICT, "conta_existente", "Já existe uma conta para estes dados", ContaApi.JA_TEM_CONTA);
+		}
+		if (pedidos.cpfTemConta(cpfHmac)) { // 5: so o CPF tem dono; neutro, sem dizer que ha conta nem mandar entrar
+			throw jaUsado();
 		}
 		if (pedidos.existePendenteDeConfirmacao(emailHmac, cpfHmac, agora.minus(props.janelaPendente()))) { // 6
 			throw new ErroDeNegocio(HttpStatus.CONFLICT, "pedido_em_andamento", "Já há um pedido aguardando confirmação", EM_ANDAMENTO);

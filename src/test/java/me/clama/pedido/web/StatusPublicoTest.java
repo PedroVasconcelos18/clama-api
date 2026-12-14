@@ -3,7 +3,6 @@ package me.clama.pedido.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -30,7 +29,7 @@ class StatusPublicoTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void aguardandoPagamentoSemOracaoENemDadosPessoais() throws Exception {
+	void aguardandoPagamentoSemOracaoESoOPrimeiroNome() throws Exception {
 		var plano = plano("Simples", 3000);
 		var p = pedido(null, plano, relogio.instant());
 
@@ -41,13 +40,14 @@ class StatusPublicoTest extends PedidoWebTeste {
 		var campos = new ArrayList<String>();
 		c.propertyNames().forEach(campos::add);
 		assertThat(campos).containsExactlyInAnyOrder("id", "status", "plano", "instituicao", "valorCentavos", "criadoEm",
-				"mensagemPastoral", "oracaoGerada");
+				"mensagemPastoral", "oracaoGerada", "primeiroNome");
 		assertThat(c.get("status").asString()).isEqualTo("AGUARDANDO_PAGAMENTO");
 		assertThat(c.get("plano").asString()).isEqualTo("Simples");
 		assertThat(c.get("valorCentavos").asLong()).isEqualTo(3000);
 		assertThat(c.get("criadoEm").asString()).endsWith("Z");
 		assertThat(c.get("oracaoGerada").isNull()).isTrue();
-		assertThat(res.body()).doesNotContain("Maria").doesNotContain("maria@").doesNotContain("52998224725");
+		assertThat(c.get("primeiroNome").asString()).isEqualTo("Maria");
+		assertThat(res.body()).doesNotContain("Souza").doesNotContain("maria@").doesNotContain("52998224725");
 		assertThat(res.headers().allValues("Set-Cookie")).isEmpty(); // publico, sem sessao nem XSRF
 	}
 
@@ -92,14 +92,22 @@ class StatusPublicoTest extends PedidoWebTeste {
 		p = salvar(p); // PAGO
 		clearInvocations(cifra);
 		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").isNull()).isTrue();
-		verify(cifra, never()).decifrar(anyString()); // nem nome, e-mail, CPF nem a oracao
+		verify(cifra, times(1)).decifrar(anyString()); // so o nome: nem e-mail, CPF nem a oracao
 
 		p.iniciarGeracao(relogio.instant());
 		p.registrarOracao("Senhor, guarda esta família.", relogio.instant());
 		salvar(p);
 		clearInvocations(cifra);
 		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").asString()).isNotBlank();
-		verify(cifra, times(1)).decifrar(anyString()); // so a oracao
+		verify(cifra, times(2)).decifrar(anyString()); // so o nome e a oracao
+	}
+
+	@Test
+	void anonimizadoNaoTemPrimeiroNome() throws Exception {
+		var p = pedido(null, plano("Simples", 3000), relogio.instant());
+		p.anonimizar();
+		salvar(p);
+		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("primeiroNome").isNull()).isTrue();
 	}
 
 	@Test
