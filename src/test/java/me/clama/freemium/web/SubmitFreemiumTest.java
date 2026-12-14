@@ -181,6 +181,7 @@ class SubmitFreemiumTest {
 		assertThat(jdbc.queryForObject("select gratuito from pedido where id = ?", Boolean.class, id)).isTrue();
 		assertThat(jdbc.queryForObject("select count(*) from scheduled_tasks where task_name = 'confirmacao-freemium' and task_instance = ?",
 				Integer.class, "confirmacao-freemium/" + id)).isOne();
+		assertThat(contar("scheduled_tasks where task_name = 'lembrete-pix'")).as("freemium nao tem Pix").isZero();
 		TURNSTILE.verify(1, postRequestedFor(urlEqualTo("/siteverify")).withRequestBody(containing("response=token-ok")));
 		// Review Focus 1: o submit nao cria conta e nao manda "definir senha"
 		assertThat(contar("usuario where email = '" + email + "'")).isZero();
@@ -280,14 +281,14 @@ class SubmitFreemiumTest {
 		var antes = contar("pedido");
 
 		// 5. conta existente
-		exige(enviar(nav, corpo(email, CPF)), 409, "conta_existente", "Você já tem conta com a gente. Faça login pra fazer um novo pedido.");
+		exige(enviar(nav, corpo(email, CPF)), 409, "conta_existente", "Você já tem conta com a gente. Entre para fazer um novo pedido. Se ainda não criou sua senha, use \"Esqueci minha senha\" na tela de entrar.");
 		jdbc.update("delete from usuario where id = ?", dono.getId());
 		// 6. pedido pendente
 		exige(enviar(nav, corpo(email, CPF)), 409, "pedido_em_andamento",
 				"Você já tem um pedido aguardando confirmação. Confira seu e-mail para finalizar — se não achar, olha na aba de spam.");
 		jdbc.update("delete from pedido where id = ?", pendente);
 		// 7. bloqueio por e-mail ou CPF
-		var jaUsado = "Você já recebeu sua oração gratuita. Sempre que quiser, pode fazer um novo pedido pela página principal.";
+		var jaUsado = "Você já recebeu sua oração gratuita. Para fazer um novo pedido, escolha uma das contribuições.";
 		exige(enviar(nav, corpo(email, CPF)), 409, "freemium_ja_usado", jaUsado);
 		jdbc.update("delete from freemium_bloqueio where cpf_hmac = ?", hmac.cpf(CPF));
 		// 8. limiar de IP (3 do mesmo IP na ultima hora)

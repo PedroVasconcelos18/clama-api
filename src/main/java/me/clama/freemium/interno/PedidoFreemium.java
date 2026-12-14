@@ -21,9 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PedidoFreemium {
 
-	static final String JA_TEM_CONTA = "Você já tem conta com a gente. Faça login pra fazer um novo pedido.";
+	static final String JA_TEM_CONTA = "Você já tem conta com a gente. Entre para fazer um novo pedido. Se ainda não criou sua senha, use \"Esqueci minha senha\" na tela de entrar.";
 	static final String EM_ANDAMENTO = "Você já tem um pedido aguardando confirmação. Confira seu e-mail para finalizar — se não achar, olha na aba de spam.";
-	static final String JA_USOU = "Você já recebeu sua oração gratuita. Sempre que quiser, pode fazer um novo pedido pela página principal.";
+	static final String JA_USOU = "Você já recebeu sua oração gratuita. Para fazer um novo pedido, escolha uma das contribuições.";
 
 	private final PedidoApi pedidos;
 	private final ContaApi contas;

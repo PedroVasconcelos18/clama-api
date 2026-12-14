@@ -52,26 +52,49 @@ class StatusPublicoTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void oracaoSoApareceEmEnviada() throws Exception {
+	void oracaoApareceAssimQueGeradaSemEsperarOEmail() throws Exception {
 		var plano = plano("Simples", 3000);
-		var p = salvar(enviado(plano));
-		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").isNull()).isTrue(); // ORACAO_GERADA
+		var p = salvar(enviado(plano)); // ORACAO_GERADA
+		var c = corpo(new Navegador(porta).get("/api/pedidos/" + p.getId()));
+		assertThat(c.get("status").asString()).isEqualTo("ORACAO_GERADA");
+		assertThat(c.get("oracaoGerada").asString()).isEqualTo("Senhor, guarda esta família.");
 		p.marcarEnviado(relogio.instant());
 		salvar(p);
-		var c = corpo(new Navegador(porta).get("/api/pedidos/" + p.getId()));
+		c = corpo(new Navegador(porta).get("/api/pedidos/" + p.getId()));
 		assertThat(c.get("status").asString()).isEqualTo("ENVIADA");
 		assertThat(c.get("oracaoGerada").asString()).isEqualTo("Senhor, guarda esta família.");
 	}
 
 	@Test
-	void soDecifraAOracaoQuandoEnviada() throws Exception {
+	void oracaoApareceSeOEmailFalhouDeVez() throws Exception {
+		var p = enviado(plano("Simples", 3000));
+		p.falhar("falha_envio", relogio.instant());
+		salvar(p);
+		var c = corpo(new Navegador(porta).get("/api/pedidos/" + p.getId()));
+		assertThat(c.get("status").asString()).isEqualTo("ERRO");
+		assertThat(c.get("oracaoGerada").asString()).isEqualTo("Senhor, guarda esta família.");
+	}
+
+	@Test
+	void outroErroComOracaoGravadaNaoMostra() throws Exception {
+		var p = enviado(plano("Simples", 3000));
+		p.falhar("pedido_preso", relogio.instant());
+		salvar(p);
+		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").isNull()).isTrue();
+	}
+
+	@Test
+	void soDecifraAOracaoQuandoVisivel() throws Exception {
 		var plano = plano("Simples", 3000);
-		var p = salvar(enviado(plano)); // ORACAO_GERADA
+		var p = pedido(null, plano, relogio.instant());
+		p.confirmarPagamento(relogio.instant());
+		p = salvar(p); // PAGO
 		clearInvocations(cifra);
-		assertThat(new Navegador(porta).get("/api/pedidos/" + p.getId()).statusCode()).isEqualTo(200);
+		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").isNull()).isTrue();
 		verify(cifra, never()).decifrar(anyString()); // nem nome, e-mail, CPF nem a oracao
 
-		p.marcarEnviado(relogio.instant());
+		p.iniciarGeracao(relogio.instant());
+		p.registrarOracao("Senhor, guarda esta família.", relogio.instant());
 		salvar(p);
 		clearInvocations(cifra);
 		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").asString()).isNotBlank();

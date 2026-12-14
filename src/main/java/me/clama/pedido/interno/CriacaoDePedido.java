@@ -34,11 +34,14 @@ public class CriacaoDePedido {
 	private final HmacDeIdentificador hmac;
 	private final Clock relogio;
 	private final ApplicationEventPublisher eventos;
+	private final JobLembretePix lembrete;
 	private final long valorMinimoCentavos;
 
 	CriacaoDePedido(PedidoRepository pedidos, CatalogoApi catalogo, HmacDeIdentificador hmac, Clock relogio,
-			ApplicationEventPublisher eventos, @Value("${clama.pagamento.valor-minimo-centavos:100}") long valorMinimoCentavos) {
+			ApplicationEventPublisher eventos, JobLembretePix lembrete,
+			@Value("${clama.pagamento.valor-minimo-centavos:100}") long valorMinimoCentavos) {
 		this.pedidos = pedidos;
+		this.lembrete = lembrete;
 		this.catalogo = catalogo;
 		this.hmac = hmac;
 		this.relogio = relogio;
@@ -103,7 +106,9 @@ public class CriacaoDePedido {
 		}
 		if (!erros.isEmpty()) throw dadosInvalidos(erros);
 		if (plano == null) plano = catalogo.inferirPlano(n.valorCentavos());
-		return registrar(Pedido.novo(dados(usuarioId, plano.id(), n.instituicao(), n.valorCentavos(), n, ip), hmac, relogio.instant()));
+		var p = registrar(Pedido.novo(dados(usuarioId, plano.id(), n.instituicao(), n.valorCentavos(), n, ip), hmac, relogio.instant()));
+		lembrete.agendar(p.getId()); // quem fecha a pagina do Pix recebe o caminho de volta
+		return p;
 	}
 
 	/** Grava e publica {@link PedidoRegistrado} na mesma transacao (o {@code oracao} enfileira a triagem de crise). */

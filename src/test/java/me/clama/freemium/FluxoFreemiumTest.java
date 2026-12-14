@@ -173,7 +173,7 @@ class FluxoFreemiumTest {
 
 		// 2. o job manda o e-mail de confirmacao, e so ele: nenhum "definir senha" e nenhuma conta antes da confirmacao
 		var confirmacao = caixa.aguardarPara(EMAIL, 1);
-		assertThat(confirmacao).singleElement().satisfies(e -> assertThat(e.email().assunto()).isEqualTo("Confirme sua oração — clama"));
+		assertThat(confirmacao).singleElement().satisfies(e -> assertThat(e.email().assunto()).isEqualTo("Confirme sua oração — Clama"));
 		var m = LINK.matcher(confirmacao.getFirst().email().texto());
 		assertThat(m.find()).isTrue();
 		var token = m.group(1);
@@ -194,7 +194,7 @@ class FluxoFreemiumTest {
 		var tudo = caixa.aguardarPara(EMAIL, 2);
 		Thread.sleep(300);
 		assertThat(caixa.para(EMAIL)).extracting(e -> e.email().assunto())
-				.containsExactlyInAnyOrder("Confirme sua oração — clama", "Sua oração chegou, Maria");
+				.containsExactlyInAnyOrder("Confirme sua oração — Clama", "Sua oração chegou, Maria");
 		var oracao = tudo.stream().filter(e -> e.email().assunto().startsWith("Sua oração")).findFirst().orElseThrow();
 		assertThat(oracao.email().texto()).contains("Senhor, guarda a família da Maria.");
 		assertThat(oracao.email().texto()).as("a conta nova recebe o link de ativacao na oracao").contains("/definir-senha#token=");

@@ -89,7 +89,7 @@ class JobConfirmacaoFreemiumTest {
 		assertThat(enviados).hasSize(1);
 		var e = enviados.getFirst();
 		var token = tokenDe(e);
-		assertThat(e.email().assunto()).isEqualTo("Confirme sua oração — clama");
+		assertThat(e.email().assunto()).isEqualTo("Confirme sua oração — Clama");
 		assertThat(e.email().texto()).contains("Paz e bem, Maria.", "expira em 24 horas");
 		assertThat(e.email().html()).contains("Maria", "/confirmar#token=" + token, "24");
 		assertThat(token).hasSize(43); // 32 bytes em base64url, sem padding

@@ -49,6 +49,7 @@ class CriarPedidoTest extends PedidoWebTeste {
 		assertThat(p.getConsentimentoIp()).isNotBlank();
 		assertThat(p.getConsentidoEm()).isNotNull();
 		assertThat(capturador.geracoes).isEmpty();
+		exigeLembretePixEm30Minutos(p.getId());
 	}
 
 	@Test

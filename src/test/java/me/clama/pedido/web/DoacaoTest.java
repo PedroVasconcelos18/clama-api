@@ -37,6 +37,7 @@ class DoacaoTest extends PedidoWebTeste {
 		// a conta do doador nasce na confirmacao do pagamento (PedidoApi.confirmarPagamento), nao aqui
 		assertThat(jdbc.queryForObject("select count(*) from usuario where email = 'maria@exemplo.com'", Integer.class)).isZero();
 		assertThat(jdbc.queryForObject("select count(*) from pedido", Integer.class)).isEqualTo(1);
+		exigeLembretePixEm30Minutos(p.getId());
 	}
 
 	@Test

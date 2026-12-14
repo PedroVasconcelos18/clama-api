@@ -1,0 +1,26 @@
+CLAMA.
+
+Paz e bem, {{ primeiro_nome }}.
+
+Seu clamor está guardado. Falta só o Pix de {{ valor }} para sua oração
+começar a ser preparada.
+
+Abrir meu Pix:
+
+{{ link_pix }}
+
+Se o Pix tiver vencido, é só gerar um novo nessa mesma página. Se você já
+pagou, pode ignorar este e-mail.
+
+---
+
+"Vinde a mim, todos os que estais cansados
+e oprimidos, que eu vos aliviarei."
+— Mateus 11:28
+
+---
+
+clama.me
+
+Se você não fez este pedido, pode ignorar este e-mail.
+Para contato: contato@clama.me

@@ -39,6 +39,7 @@ class PedidoGratuitoTest extends PedidoWebTeste {
 		assertThat(p.getUsuarioId()).isEqualTo(u.id());
 		assertThat(p.getConsentimentoVersao()).isEqualTo("1");
 		assertThat(capturador.geracoes).containsExactly(id);
+		assertThat(lembretePix(id)).as("gratuito nao tem Pix").isNull();
 	}
 
 	@Test

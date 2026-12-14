@@ -174,7 +174,7 @@ class ReconciliacaoFreemiumTest {
 				pago++;
 				assertThat(usado).isTrue();
 				assertThat(List.of(contas, bloqueios, geracoes)).containsExactly(1, 1, 1);
-				assertThat(r.get(0)).isInstanceOf(UUID.class);
+				assertThat(r.get(0)).isInstanceOf(ConfirmacaoFreemium.Confirmado.class);
 			} else {
 				expirado++;
 				assertThat(status).isEqualTo(StatusPedido.CONFIRMACAO_EXPIRADA);

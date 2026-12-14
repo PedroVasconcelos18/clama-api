@@ -121,6 +121,9 @@ clama:
     webhook-url: ${BACKEND_PUBLIC_URL:}/api/webhooks/mercadopago
     # HMAC do x-signature; vazio fora de local/teste impede o boot (todo webhook seria recusado)
     webhook-segredo: ${MERCADOPAGO_WEBHOOK_SECRET:}
+  pedido:
+    lembrete-pix: 30m # pedido pago ainda sem Pix: e-mail com o link de volta para a pagina do Pix
+    frontend-url: ${FRONTEND_URL:http://localhost:5173}
   repasse:
     percentual: 20 # fotografado em cada repasse registrado
   alerta:

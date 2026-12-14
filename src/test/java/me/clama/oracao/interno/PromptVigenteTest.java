@@ -25,8 +25,8 @@ class PromptVigenteTest {
 		assertThat(v.versaoId()).isNull();
 		assertThat(v.prompt()).isEqualTo(vigente.padrao());
 		var p = v.prompt();
-		// o "Clama Pastoral v6" de producao; o texto inteiro, caractere a caractere, no ParidadeComDjangoTest
-		assertThat(p.sistema()).hasSize(12_120).startsWith("Identidade\nVocê é o Clama").contains("CVV")
+		// o "Clama Pastoral v6" de producao sem "e fizeram uma contribuicao" (onda 1.2); o texto inteiro no ParidadeComDjangoTest
+		assertThat(p.sistema()).hasSize(12_093).contains("para pessoas que submeteram um pedido. Cada").startsWith("Identidade\nVocê é o Clama").contains("CVV")
 				.endsWith("Palavras que cabem no colo, não no púlpito.");
 		assertThat(p.simples()).startsWith("Gere uma oração pastoral em exatamente 3 parágrafos curtos.");
 		assertThat(p.comVersiculo()).startsWith("Escreva uma oração em 1ª pessoa (a própria pessoa orando a Deus) com 3-4 parágrafos.");

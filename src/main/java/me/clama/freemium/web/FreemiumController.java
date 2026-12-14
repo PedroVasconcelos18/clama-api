@@ -79,18 +79,21 @@ class FreemiumController {
 	/**
 	 * Os dois tokens (o do link e o de senha devolvido) sao credenciais: nao entram em log nem em cache. 30/h por IP. O
 	 * token de senha sai depois do commit da confirmacao: se a emissao falhar, a resposta segue sem ele (o pedido ja
-	 * esta PAGO) e a pessoa usa o link do e-mail da oracao.
+	 * esta PAGO) e a pessoa usa o link do e-mail da oracao. Link ja usado: 200 com o mesmo pedido e sem token.
 	 */
 	@PostMapping("/api/freemium/confirmacao")
 	ResponseEntity<PedidoConfirmado> confirmar(@Valid @RequestBody Confirmar corpo, HttpServletRequest req) {
 		limite.exigir(new Cota("freemium-confirmacao:ip:" + ClienteIp.de(req), 30, Duration.ofHours(1)));
-		var id = confirmacao.confirmar(corpo.token());
+		var c = confirmacao.confirmar(corpo.token());
+		var id = c.pedidoId();
 		String tokenDeSenha = null;
-		try {
-			var destino = pedidos.doadores(List.of(id)).get(id).email(); // nunca logar
-			tokenDeSenha = pedidos.donoDe(id).flatMap(dono -> conta.tokenDeAtivacao(dono, destino)).orElse(null);
-		} catch (RuntimeException e) {
-			LOG.error("confirmacao: token de senha nao emitido, segue sem (pedido_id={})", id, e);
+		if (c.novo()) { // link reusado: sem token, quem tem o link nao ganha outra credencial
+			try {
+				var destino = pedidos.doadores(List.of(id)).get(id).email(); // nunca logar
+				tokenDeSenha = pedidos.donoDe(id).flatMap(dono -> conta.tokenDeAtivacao(dono, destino)).orElse(null);
+			} catch (RuntimeException e) {
+				LOG.error("confirmacao: token de senha nao emitido, segue sem (pedido_id={})", id, e);
+			}
 		}
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PedidoConfirmado(id, StatusPedido.PAGO, tokenDeSenha));
 	}

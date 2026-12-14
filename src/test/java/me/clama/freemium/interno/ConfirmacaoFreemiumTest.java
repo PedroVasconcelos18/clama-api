@@ -187,13 +187,41 @@ class ConfirmacaoFreemiumTest {
 	}
 
 	@Test
-	void linkUsadoTemOMesmoTextoDoInvalidoENaoRepete() throws Exception {
+	void linkUsadoDevolveOMesmoPedidoSemTokenENaoRepete() throws Exception {
 		var p = pendente(email);
 		var nav = anonimo();
 		assertThat(confirmar(nav, p.token()).statusCode()).isEqualTo(200);
-		exige(confirmar(nav, p.token()), 400, "link_invalido", INVALIDO);
+		var tokens = contar("token_de_senha");
+		var geracoes = contar("scheduled_tasks where task_name = 'gerar-oracao'");
+
+		var res = confirmar(nav, p.token());
+
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(200);
+		assertThat(res.headers().firstValue("Cache-Control").orElse("")).contains("no-store");
+		assertThat(Navegador.json(res).get("id").asString()).isEqualTo(p.pedido().toString());
+		assertThat(Navegador.json(res).get("tokenDeSenha").isNull()).isTrue();
+		assertThat(contar("token_de_senha")).as("nenhum token novo").isEqualTo(tokens);
+		assertThat(contar("scheduled_tasks where task_name = 'gerar-oracao'")).isEqualTo(geracoes);
 		assertThat(contar("freemium_bloqueio")).isOne();
 		assertThat(contar("usuario where email = '" + email + "'")).isOne();
+		semEmailAlgum();
+	}
+
+	@Test
+	void linkUsadoEVencidoAindaDevolveOPedido() throws Exception {
+		var p = pendente(email);
+		assertThat(saga.confirmar(p.token())).isEqualTo(new ConfirmacaoFreemium.Confirmado(p.pedido(), true));
+		jdbc.update("update freemium_confirmacao set expira_em = now() - interval '1 hour'");
+		assertThat(saga.confirmar(p.token())).isEqualTo(new ConfirmacaoFreemium.Confirmado(p.pedido(), false));
+	}
+
+	/** Outro link do mesmo pedido (retentativa do job), ainda nao usado, depois da confirmacao: transicao invalida. */
+	@Test
+	void outroLinkDePedidoJaConfirmadoSegueInvalido() throws Exception {
+		var p = pendente(email);
+		var outro = FreemiumDeTeste.link(jdbc, p.pedido(), Instant.now().plus(Duration.ofHours(24)));
+		assertThat(confirmar(anonimo(), p.token()).statusCode()).isEqualTo(200);
+		exige(confirmar(anonimo(), outro), 400, "link_invalido", INVALIDO);
 	}
 
 	@Test
@@ -257,7 +285,7 @@ class ConfirmacaoFreemiumTest {
 		var nav = anonimo();
 
 		exige(confirmar(nav, p.token()), 409, "freemium_ja_usado",
-				"Você já recebeu sua oração gratuita. Sempre que quiser, pode fazer um novo pedido pela página principal.");
+				"Você já recebeu sua oração gratuita. Para fazer um novo pedido, escolha uma das contribuições.");
 
 		assertThat(contar("usuario where email = '" + email + "'")).as("sem conta").isZero();
 		assertThat(status(p.pedido())).isEqualTo(StatusPedido.AGUARDANDO_CONFIRMACAO_EMAIL);
@@ -301,14 +329,13 @@ class ConfirmacaoFreemiumTest {
 	}
 
 	@Test
-	void duasConfirmacoesDoMesmoLinkDaoUmSucessoSo() throws Exception {
+	void duasConfirmacoesDoMesmoLinkConfirmamUmaVezSo() throws Exception {
 		for (int rodada = 0; rodada < 15; rodada++) {
 			var p = pendente(email);
 			var r = emParalelo(List.of(() -> saga.confirmar(p.token()), () -> saga.confirmar(p.token())));
 
-			assertThat(r.stream().filter(UUID.class::isInstance)).hasSize(1);
-			assertThat(r.stream().filter(ErroDeNegocio.class::isInstance)).singleElement()
-					.satisfies(e -> assertThat(((ErroDeNegocio) e).codigo()).isEqualTo("link_invalido"));
+			assertThat(r).containsExactlyInAnyOrder(new ConfirmacaoFreemium.Confirmado(p.pedido(), true),
+					new ConfirmacaoFreemium.Confirmado(p.pedido(), false)); // quem esperou a trava ve o link usado
 			assertThat(contar("usuario where email = '" + email + "'")).isOne();
 			assertThat(contar("freemium_bloqueio")).isOne();
 			assertThat(contar("scheduled_tasks where task_name = 'gerar-oracao'")).isOne();
@@ -325,7 +352,7 @@ class ConfirmacaoFreemiumTest {
 			var b = pendente(email);
 			var r = emParalelo(List.of(() -> saga.confirmar(a.token()), () -> saga.confirmar(b.token())));
 
-			assertThat(r.stream().filter(UUID.class::isInstance)).hasSize(1);
+			assertThat(r.stream().filter(ConfirmacaoFreemium.Confirmado.class::isInstance)).hasSize(1);
 			assertThat(r.stream().filter(ErroDeNegocio.class::isInstance)).singleElement()
 					.satisfies(e -> assertThat(((ErroDeNegocio) e).codigo()).isEqualTo("freemium_ja_usado"));
 			assertThat(contar("usuario where email = '" + email + "'")).isOne();

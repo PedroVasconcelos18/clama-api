@@ -15,7 +15,8 @@ import java.time.Clock;
  * Saga da confirmacao (D3, D4, D5): uma transacao so. Trava o link pelo hash, confirma o pedido (PAGO, conta, evento
  * da geracao), grava o bloqueio e gasta o link. Qualquer erro, inclusive o bloqueio que colide, desfaz tudo: sem conta,
  * pedido pendente, link valido e nenhum e-mail (o evento da geracao so age no commit; a conta nova nao manda e-mail:
- * o link de ativacao vai na oracao, e o token de senha da tela e emitido depois, pelo controller).
+ * o link de ativacao vai na oracao, e o token de senha da tela e emitido depois, pelo controller). Link ja usado (o
+ * segundo clique, a aba reaberta) devolve o mesmo pedido sem efeito nenhum: a oracao ja esta a caminho.
  */
 @Service
 public class ConfirmacaoFreemium {
@@ -37,12 +38,15 @@ public class ConfirmacaoFreemium {
 		this.relogio = relogio;
 	}
 
-	/** Devolve o id do pedido, ja PAGO. */
+	/** {@code novo}: esta chamada confirmou; falso = link ja usado antes, nada mudou (e o controller nao emite token de senha). */
+	public record Confirmado(UUID pedidoId, boolean novo) {}
+
+	/** Devolve o id do pedido, ja confirmado. */
 	@Transactional
-	public UUID confirmar(String token) {
+	public Confirmado confirmar(String token) {
 		var agora = relogio.instant();
 		var link = confirmacoes.travarPorHash(Confirmacoes.hash(token)).orElseThrow(ConfirmacaoFreemium::invalido);
-		if (link.usado()) throw invalido();
+		if (link.usado()) return new Confirmado(link.pedidoId(), false);
 		if (link.vencido(agora)) {
 			throw new ErroDeNegocio(HttpStatus.BAD_REQUEST, "link_expirado", "Link de confirmação expirado", EXPIRADO);
 		}
@@ -55,7 +59,7 @@ public class ConfirmacaoFreemium {
 			throw jaUsado();
 		}
 		confirmacoes.marcarUsado(link.id());
-		return link.pedidoId();
+		return new Confirmado(link.pedidoId(), true);
 	}
 
 	private Identificadores confirmar(UUID pedidoId) {

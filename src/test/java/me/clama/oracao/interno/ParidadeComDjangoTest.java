@@ -69,7 +69,10 @@ class ParidadeComDjangoTest {
 			assertThat(conteudo).contains("\n\nNome: ");
 			((ObjectNode) corpoEsperado.get("messages").get(0)).put("content",
 					prompt.comVersiculo() + conteudo.substring(conteudo.indexOf("\n\nNome: ")));
-			assertThat(equalToJson(corpoEsperado.toString(), false, false).match(req.getBodyAsString()).isExactMatch())
+			// Deliberado desde a v2 onda 1.2: o sistema nao diz mais "e fizeram uma contribuicao" (o gratuito usa o mesmo prompt)
+			var esperado = corpoEsperado.toString().replace("submeteram um pedido e fizeram uma contribuição.", "submeteram um pedido.");
+			assertThat(esperado).isNotEqualTo(corpoEsperado.toString());
+			assertThat(equalToJson(esperado, false, false).match(req.getBodyAsString()).isExactMatch())
 					.as("caso %d (%s): %s", i, caso.get("planoDjango").asString(), req.getBodyAsString()).isTrue();
 		}
 	}

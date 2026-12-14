@@ -174,6 +174,18 @@ abstract class PedidoWebTeste {
 		return pedidos.saveAndFlush(p);
 	}
 
+	/** Quando o {@code lembrete-pix} do pedido vai rodar; nulo = nao enfileirado. */
+	Instant lembretePix(UUID id) {
+		return jdbc.query("select execution_time from scheduled_tasks where task_name = 'lembrete-pix' and task_instance = ?",
+				(rs, i) -> rs.getObject(1, java.time.OffsetDateTime.class).toInstant(), "lembrete-pix/" + id).stream().findFirst().orElse(null);
+	}
+
+	/** Enfileirado na criacao, para daqui a 30 minutos. */
+	void exigeLembretePixEm30Minutos(UUID id) {
+		org.assertj.core.api.Assertions.assertThat(lembretePix(id)).as("lembrete-pix")
+				.isCloseTo(relogio.instant().plus(java.time.Duration.ofMinutes(30)), org.assertj.core.api.Assertions.within(1, java.time.temporal.ChronoUnit.MINUTES));
+	}
+
 	UUID idDoUnicoPedido() {
 		return jdbc.queryForObject("select id from pedido", UUID.class);
 	}

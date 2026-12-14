@@ -45,18 +45,37 @@ class PedidosDaContaTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void oracaoSoQuandoEnviada() throws Exception {
+	void oracaoAssimQueGeradaOuSeOEmailFalhouDeVez() throws Exception {
+		var u = logado();
+		var p = pedido(u.id(), plano("Simples", 3000), relogio.instant());
+		var t = relogio.instant();
+		p.confirmarPagamento(t);
+		p.iniciarGeracao(t);
+		salvar(p);
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").isNull()).isTrue(); // GERANDO_ORACAO
+		p.registrarOracao("Texto da oração", t);
+		salvar(p);
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").asString()).isEqualTo("Texto da oração");
+		p.falhar("falha_envio", t);
+		salvar(p);
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").asString()).isEqualTo("Texto da oração");
+		p.solicitarReenvio(t);
+		p.marcarEnviado(t);
+		salvar(p);
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").asString()).isEqualTo("Texto da oração");
+	}
+
+	@Test
+	void outroErroNaoMostraAOracao() throws Exception {
 		var u = logado();
 		var p = pedido(u.id(), plano("Simples", 3000), relogio.instant());
 		var t = relogio.instant();
 		p.confirmarPagamento(t);
 		p.iniciarGeracao(t);
 		p.registrarOracao("Texto da oração", t);
+		p.falhar("pedido_preso", t);
 		salvar(p);
 		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").isNull()).isTrue();
-		p.marcarEnviado(t);
-		salvar(p);
-		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").asString()).isEqualTo("Texto da oração");
 	}
 
 	@Test
