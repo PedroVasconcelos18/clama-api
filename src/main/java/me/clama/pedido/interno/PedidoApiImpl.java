@@ -320,7 +320,8 @@ class PedidoApiImpl implements PedidoApi {
 		var ocupados = new ArrayList<UUID>();
 		for (var id : ids) {
 			var p = travado(id);
-			if (EM_ANDAMENTO.contains(p.getStatus()) || fila.existePendenteCitando(id)) ocupados.add(id);
+			// o lembrete-pix nao segura a exclusao: apagado ou anonimizado, ele roda e nao manda nada
+			if (EM_ANDAMENTO.contains(p.getStatus()) || fila.existePendenteCitando(id, JobLembretePix.NOME)) ocupados.add(id);
 		}
 		return ocupados;
 	}

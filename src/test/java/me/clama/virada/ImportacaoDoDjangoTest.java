@@ -105,7 +105,8 @@ class ImportacaoDoDjangoTest {
 		var conta = Navegador.json(fulana.get("/api/conta/pedidos"));
 		assertThat(conta).hasSize(5);
 		assertThat(conta.get(0).get("id").asString()).isEqualTo(P + 3); // mais recente primeiro
-		assertThat(conta.findValuesAsString("oracaoGerada")).filteredOn(s -> !s.isEmpty()).containsExactlyInAnyOrder("Senhor, abencoa esta familia.", "Senhor, guia este trabalho.");
+		assertThat(conta.findValuesAsString("oracaoGerada")).filteredOn(s -> !s.isEmpty())
+				.containsExactlyInAnyOrder("Senhor, abencoa esta familia.", "Senhor, guia este trabalho.", "Oracao que nunca saiu."); // o preso com oracao (ERRO) tambem
 
 		// busca do admin por e-mail (canonico do Gmail) e por CPF: prova os HMACs
 		var admin = new Navegador(porta);

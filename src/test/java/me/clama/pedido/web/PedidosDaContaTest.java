@@ -66,16 +66,23 @@ class PedidosDaContaTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void outroErroNaoMostraAOracao() throws Exception {
+	void erroComOracaoMostraQualquerQueSejaOErroESemOracaoNao() throws Exception {
 		var u = logado();
-		var p = pedido(u.id(), plano("Simples", 3000), relogio.instant());
+		var plano = plano("Simples", 3000);
+		var p = pedido(u.id(), plano, relogio.instant());
 		var t = relogio.instant();
 		p.confirmarPagamento(t);
 		p.iniciarGeracao(t);
 		p.registrarOracao("Texto da oração", t);
 		p.falhar("pedido_preso", t);
 		salvar(p);
-		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").isNull()).isTrue();
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(0).get("oracaoGerada").asString()).isEqualTo("Texto da oração");
+
+		var semOracao = pedido(u.id(), plano, t.minusSeconds(60));
+		semOracao.confirmarPagamento(t);
+		semOracao.falhar("pedido_preso", t);
+		salvar(semOracao);
+		assertThat(corpo(u.nav().get("/api/conta/pedidos")).get(1).get("oracaoGerada").isNull()).isTrue();
 	}
 
 	@Test

@@ -62,6 +62,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, UUID>, org.sprin
 
 	List<Pedido> findByEmailHmac(String emailHmac);
 
+	/** Ha pedido criado depois deste com o mesmo e-mail (pelo HMAC, sem decifrar nada). */
+	@Query("select count(q) > 0 from Pedido p, Pedido q where p.id = :id and q.emailHmac = p.emailHmac and q.criadoEm > p.criadoEm")
+	boolean temMaisNovoDoMesmoEmail(UUID id);
+
 	/** Ids do titular (LGPD): pelo HMAC do e-mail canonico ou pelo dono; {@code donos} nunca vazio (lista com um id impossivel). */
 	@Query("select p.id from Pedido p where p.emailHmac = :emailHmac or p.usuarioId in :donos order by p.criadoEm, p.id")
 	List<UUID> doTitular(String emailHmac, java.util.Collection<Long> donos);

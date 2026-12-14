@@ -417,6 +417,21 @@ class LgpdTest extends LgpdBase {
 	}
 
 	@Test
+	void lembretePixPendenteNaoSeguraAExclusao() throws Exception {
+		var email = "titular-" + unico() + "@exemplo.com";
+		var pedido = pedido(email, null, plano(), null);
+		enviado(pedido);
+		jobPendente("lembrete-pix", "lembrete-pix/" + pedido);
+		var super_ = logado(Papel.SUPERUSUARIO);
+
+		var previa = previa(super_, email);
+		var res = super_.post(EXCLUSAO, exclusao(email, email, previa));
+
+		assertThat(previa.at("/pedidos/emProcessamento").asInt()).isZero();
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(200);
+	}
+
+	@Test
 	void conjuntoQueMudouDesdeABuscaEh409ENadaMuda() throws Exception {
 		var email = "titular-" + unico() + "@exemplo.com";
 		var conta = conta(email, Papel.CLIENTE);

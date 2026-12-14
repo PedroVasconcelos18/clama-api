@@ -76,11 +76,12 @@ class StatusPublicoTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void outroErroComOracaoGravadaNaoMostra() throws Exception {
+	void outroErroComOracaoGravadaTambemMostra() throws Exception {
 		var p = enviado(plano("Simples", 3000));
 		p.falhar("pedido_preso", relogio.instant());
 		salvar(p);
-		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").isNull()).isTrue();
+		assertThat(corpo(new Navegador(porta).get("/api/pedidos/" + p.getId())).get("oracaoGerada").asString())
+				.isEqualTo("Senhor, guarda esta família.");
 	}
 
 	@Test

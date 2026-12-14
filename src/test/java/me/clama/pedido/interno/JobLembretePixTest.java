@@ -40,9 +40,13 @@ class JobLembretePixTest {
 	String email = "pix-" + UUID.randomUUID() + "@exemplo.com";
 
 	Pedido pedido(String nome) {
+		return pedido(nome, Instant.now());
+	}
+
+	Pedido pedido(String nome, Instant criadoEm) {
 		var plano = jdbc.queryForObject("select id from plano where tipo = 'VALOR_LIVRE'", Long.class);
 		return pedidos.saveAndFlush(Pedido.novo(new Pedido.Dados(null, plano, null, 123450, nome, email, "52998224725", null, null, null,
-				"Pela família", Instant.now(), null, "1", null), PedidoTest.HMAC, Instant.now()));
+				"Pela família", criadoEm, null, "1", null), PedidoTest.HMAC, criadoEm));
 	}
 
 	@Test
@@ -54,7 +58,7 @@ class JobLembretePixTest {
 		assertThat(enviados).hasSize(1);
 		var e = enviados.getFirst();
 		assertThat(e.chave()).isEqualTo("lembrete-pix/" + p.getId());
-		assertThat(e.email().assunto()).isEqualTo("Seu Pix está esperando, Maria");
+		assertThat(e.email().assunto()).isEqualTo("Seu Pix está esperando"); // sem texto do usuario no assunto
 		var link = "http://localhost:5173/confirmacao?pedido_id=" + p.getId();
 		assertThat(e.email().texto()).contains("Paz e bem, Maria.", "Falta só o Pix de R$ 1.234,50", link,
 				"Se o Pix tiver vencido, é só gerar um novo nessa mesma página.");
@@ -66,7 +70,29 @@ class JobLembretePixTest {
 	void semNomeUsaOFallback() {
 		var p = pedido(" ");
 		job.executar(p.getId(), 0);
-		assertThat(caixa.para(email).getFirst().email().assunto()).isEqualTo("Seu Pix está esperando, Amada");
+		assertThat(caixa.para(email).getFirst().email().texto()).contains("Paz e bem, Amada.");
+	}
+
+	@Test
+	void soOPedidoMaisNovoDoEmailRecebe(CapturedOutput log) {
+		var agora = Instant.now();
+		var abandonado = pedido("Maria Souza", agora.minusSeconds(60));
+		var novo = pedido("Maria Souza", agora);
+		job.executar(abandonado.getId(), 0);
+		assertThat(caixa.enviados()).isEmpty();
+		assertThat(log.getAll()).contains("ha pedido mais novo do mesmo e-mail, nada feito (pedido_id=" + abandonado.getId() + ")");
+		job.executar(novo.getId(), 0);
+		assertThat(caixa.para(email)).singleElement().extracting(e -> e.chave()).isEqualTo("lembrete-pix/" + novo.getId());
+	}
+
+	@Test
+	void anonimizadoNaoMandaNada(CapturedOutput log) {
+		var p = pedido("Maria Souza");
+		p.anonimizar();
+		pedidos.saveAndFlush(p);
+		job.executar(p.getId(), 0);
+		assertThat(caixa.enviados()).isEmpty();
+		assertThat(log.getAll()).contains("pedido anonimizado, nada feito (pedido_id=" + p.getId() + ")");
 	}
 
 	@Test

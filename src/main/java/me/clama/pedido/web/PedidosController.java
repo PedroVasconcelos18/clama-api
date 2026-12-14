@@ -103,7 +103,7 @@ class PedidosController {
 		var p = uuid(id).flatMap(pedidos::status).orElseThrow(PedidosController::naoEncontrado);
 		var plano = catalogo.planos(List.of(p.planoId())).get(p.planoId());
 		var creditos = p.status() == StatusPedido.ERRO && "credit_balance".equals(p.ultimoErro());
-		var oracao = oracaoVisivel(p.status(), p.ultimoErro()) ? pedidos.oracaoDe(p.id()).orElse(null) : null; // so entao decifra
+		var oracao = oracaoVisivel(p.status()) ? pedidos.oracaoDe(p.id()).orElse(null) : null; // so entao decifra
 		return new StatusPublico(p.id(), p.status(), plano == null ? null : plano.nome(), p.instituicaoId(),
 				p.valorCentavos(), p.criadoEm(), creditos ? MENSAGEM_CREDITOS : null, oracao);
 	}
@@ -121,7 +121,7 @@ class PedidosController {
 		return lista.stream().map(p -> {
 			PlanoResumo plano = planos.get(p.getPlanoId());
 			return new PedidoDaConta(p.getId(), p.getStatus(), plano == null ? null : plano.nome(), p.getValorCentavos(),
-					p.isGratuito(), p.getCriadoEm(), oracaoVisivel(p.getStatus(), p.getUltimoErro()) ? p.getOracao() : null, p.getTema(), p.getPedidoOracao());
+					p.isGratuito(), p.getCriadoEm(), oracaoVisivel(p.getStatus()) ? p.getOracao() : null, p.getTema(), p.getPedidoOracao());
 		}).toList();
 	}
 
@@ -131,10 +131,12 @@ class PedidosController {
 				new Cota("pedido:hora:" + usuario, 5, Duration.ofHours(1)));
 	}
 
-	/** A oracao aparece assim que gravada, sem esperar o e-mail (e mesmo se ele falhou de vez: ERRO {@code falha_envio}). */
-	static boolean oracaoVisivel(StatusPedido status, String ultimoErro) {
-		return status == StatusPedido.ORACAO_GERADA || status == StatusPedido.ENVIADA
-				|| status == StatusPedido.ERRO && "falha_envio".equals(ultimoErro);
+	/**
+	 * A oracao aparece assim que gravada, sem esperar o e-mail, e nao some se o pedido cai em ERRO depois (qualquer
+	 * {@code ultimoErro}). ERRO sem oracao da nulo; regenerar exige oracao vazia e anonimizar a apaga, entao nao ha oracao velha.
+	 */
+	static boolean oracaoVisivel(StatusPedido status) {
+		return status == StatusPedido.ORACAO_GERADA || status == StatusPedido.ENVIADA || status == StatusPedido.ERRO;
 	}
 
 	private static java.util.Optional<UUID> uuid(String s) {

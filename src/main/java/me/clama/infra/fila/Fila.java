@@ -51,10 +51,14 @@ public class Fila {
 		return cliente.getScheduledExecution(TaskInstanceId.of(tarefa, instancia)).isPresent();
 	}
 
-	/** Ha job agendado, em retentativa ou rodando cuja instancia cita esse id ({@code <job>/<id>}, {@code alerta-admin/<id>/<motivo>}). */
-	public boolean existePendenteCitando(Object id) {
-		return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from scheduled_tasks where task_instance like ?)",
-				Boolean.class, "%/" + id + "%"));
+	/**
+	 * Ha job agendado, em retentativa ou rodando cuja instancia cita esse id ({@code <job>/<id>}, {@code alerta-admin/<id>/<motivo>}),
+	 * fora os da tarefa {@code ignorada}.
+	 */
+	public boolean existePendenteCitando(Object id, String ignorada) {
+		return Boolean.TRUE.equals(jdbc.queryForObject(
+				"select exists (select 1 from scheduled_tasks where task_instance like ? and task_name <> ?)", Boolean.class,
+				"%/" + id + "%", ignorada));
 	}
 
 	/**
