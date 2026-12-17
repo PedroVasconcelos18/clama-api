@@ -38,6 +38,7 @@ class MuralTest {
 	@Autowired HmacDeIdentificador hmac;
 	@Autowired Clock relogio;
 	@Autowired TarefasDoMural.Purga purga;
+	@Autowired TarefasDoMural.Levar levar;
 
 	record Logado(Navegador nav, Long id) {}
 
@@ -49,6 +50,76 @@ class MuralTest {
 		jdbc.update("delete from pedido");
 		jdbc.update("delete from usuario where email like 'mur-%'");
 		jdbc.update("delete from plano where nome like 'Mural-%'");
+		jdbc.update(me.clama.BancoDeTeste.LIMPAR_FILA);
+		jdbc.update("""
+				insert into plano (nome, descricao, valor_centavos, complexidade, tipo, ordem)
+				values ('Gratuito', 'Sua primeira oração', 0, 'SIMPLES', 'GRATUITO', 1000)
+				on conflict (tipo) where tipo <> 'COMUM' do nothing""");
+	}
+
+	// --- escolha na entrega ---
+
+	java.net.http.HttpResponse<String> pedirGratuito(Logado u, String mural, Boolean consentimento) throws Exception {
+		var corpo = new java.util.LinkedHashMap<String, Object>(Map.of("nome", "Maria Teste", "email", "maria@exemplo.com",
+				"cpfCnpj", "529.982.247-25", "pedidoOracao", "Pela saúde da minha mãe, que opera semana que vem.", "consentAceito", true,
+				"tema", "saude", "mural", mural));
+		if (consentimento != null) corpo.put("muralConsentimento", consentimento);
+		return u.nav().post("/api/pedidos/gratuito", json(corpo));
+	}
+
+	@Test
+	void entregaNoMuralSemConsentimentoE400() throws Exception {
+		var u = logado(Papel.CLIENTE);
+		var res = pedirGratuito(u, "ANONIMO", null);
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(400);
+		assertThat(res.body()).contains("muralConsentimento");
+		assertThat(jdbc.queryForObject("select count(*) from pedido", Long.class)).isZero();
+	}
+
+	@Test
+	void entregaComNomeVaiAFilaQuandoAOracaoFicaPronta() throws Exception {
+		var u = logado(Papel.CLIENTE);
+		var res = pedirGratuito(u, "COM_NOME", true);
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(201);
+		var id = UUID.fromString(json(res).get("id").asString());
+
+		assertThat(levar.executar(false)).startsWith("0 clamor"); // sem oracao nem triagem ainda
+		jdbc.update("update pedido set status = 'ENVIADA', risco = false where id = ?", id);
+		assertThat(levar.executar(false)).startsWith("1 clamor(es) na fila");
+
+		var linha = jdbc.queryForMap("select status, trecho, tema, com_nome, usuario_id, consentimento_versao from mural_clamor where pedido_id = ?", id);
+		assertThat(linha).containsEntry("status", "PENDENTE").containsEntry("tema", "saude").containsEntry("com_nome", true)
+				.containsEntry("usuario_id", u.id()).containsEntry("consentimento_versao", Mural.CONSENTIMENTO);
+		assertThat((String) linha.get("trecho")).isEqualTo("Pela saúde da minha mãe, que opera semana que vem.");
+
+		// uma vez so: revogado, nao volta
+		autorRevoga(u, id);
+		assertThat(levar.executar(false)).startsWith("0 clamor");
+		assertThat(jdbc.queryForObject("select count(*) from mural_clamor", Long.class)).isZero();
+	}
+
+	@Test
+	void entregaComRiscoNaTriagemNuncaVaiAFila() throws Exception {
+		var u = logado(Papel.CLIENTE);
+		var id = UUID.fromString(json(pedirGratuito(u, "ANONIMO", true)).get("id").asString());
+		jdbc.update("update pedido set status = 'ENVIADA', risco = true where id = ?", id);
+		assertThat(levar.executar(false)).isEqualTo("0 clamor(es) na fila do mural, 1 descartado(s)");
+		assertThat(jdbc.queryForObject("select count(*) from mural_clamor", Long.class)).isZero();
+		assertThat(jdbc.queryForObject("select mural_enviado_em is not null from pedido where id = ?", Boolean.class, id)).isTrue();
+	}
+
+	@Test
+	void soEuNaoGuardaEscolha() throws Exception {
+		var u = logado(Papel.CLIENTE);
+		var id = UUID.fromString(json(pedirGratuito(u, "SO_EU", null)).get("id").asString());
+		jdbc.update("update pedido set status = 'ENVIADA', risco = false where id = ?", id);
+		assertThat(levar.executar(false)).isEqualTo("0 clamor(es) na fila do mural, 0 descartado(s)");
+		assertThat(jdbc.queryForObject("select mural_visibilidade from pedido where id = ?", String.class, id)).isNull();
+	}
+
+	void autorRevoga(Logado u, UUID pedido) throws Exception {
+		var id = jdbc.queryForObject("select id from mural_clamor where pedido_id = ?", Long.class, pedido);
+		assertThat(u.nav().delete("/api/mural/meus/" + id).statusCode()).isEqualTo(204);
 	}
 
 	@Test

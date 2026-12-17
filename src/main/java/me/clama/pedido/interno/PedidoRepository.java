@@ -31,6 +31,13 @@ public interface PedidoRepository extends JpaRepository<Pedido, UUID>, org.sprin
 	@Query("select new me.clama.pedido.interno.PedidoRepository$Status(p.id, p.status, p.planoId, p.instituicaoId, p.valorCentavos, p.criadoEm, p.ultimoErro) from Pedido p where p.id = :id")
 	Optional<Status> status(UUID id);
 
+	/** Escolheram o mural na entrega, oracao pronta, triados, com dono e ainda nao levados: os mais antigos primeiro. */
+	@Query("""
+			select p from Pedido p where p.muralVisibilidade in ('ANONIMO', 'COM_NOME') and p.muralEnviadoEm is null
+			and p.status in (me.clama.pedido.StatusPedido.ORACAO_GERADA, me.clama.pedido.StatusPedido.ENVIADA)
+			and p.risco is not null and p.usuarioId is not null order by p.criadoEm""")
+	List<Pedido> prontosParaOMural(org.springframework.data.domain.Pageable pagina);
+
 	/** Decifra so a oracao. */
 	@Query("select p.oracao from Pedido p where p.id = :id")
 	Optional<String> oracaoDe(UUID id);

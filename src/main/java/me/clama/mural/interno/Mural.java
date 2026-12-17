@@ -179,6 +179,29 @@ public class Mural {
 		return new MeuClamor(id, pedidoId, "PENDENTE", texto, comNome, null, null, null, 0, Map.of());
 	}
 
+	/**
+	 * Escolha da entrega: leva o clamor a fila do admin (PENDENTE) e marca o pedido, na mesma transacao. Com risco, texto
+	 * purgado ou curto demais, so marca (nunca vai ao ar). O texto passa de 600? Corta com "…": o admin le e edita.
+	 * {@code true} = foi para a fila.
+	 */
+	@Transactional
+	boolean levar(me.clama.pedido.EscolhaDoMural e) {
+		var texto = e.texto() == null ? "" : e.texto().strip().replace("\0", "");
+		var vai = !e.risco() && texto.codePointCount(0, texto.length()) >= MINIMO;
+		if (vai) {
+			if (texto.codePointCount(0, texto.length()) > MAXIMO) texto = texto.substring(0, texto.offsetByCodePoints(0, MAXIMO - 1)) + "…";
+			var agora = agora();
+			jdbc.sql("""
+					insert into mural_clamor (pedido_id, usuario_id, trecho, tema, com_nome, status, sinalizado, consentimento_versao, consentido_em, criado_em)
+					values (:p, :u, :t, :tema, :nome, 'PENDENTE', :sinal, :versao, :consentido, :agora) on conflict (pedido_id) do nothing""")
+					.param("p", e.id()).param("u", e.dono()).param("t", texto).param("tema", e.tema()).param("nome", e.comNome())
+					.param("sinal", sinalizado(texto)).param("versao", CONSENTIMENTO)
+					.param("consentido", OffsetDateTime.ofInstant(e.consentidoEm(), ZoneOffset.UTC)).param("agora", agora).update();
+		}
+		pedidos.marcarEnviadoAoMural(e.id());
+		return vai;
+	}
+
 	@Transactional(readOnly = true)
 	public List<MeuClamor> meus(long usuario) {
 		var palavras = new LinkedHashMap<Long, Map<String, Long>>();

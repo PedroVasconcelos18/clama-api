@@ -47,6 +47,12 @@ public interface PedidoApi {
 	/** Mural: dono, status, tema e risco, sem decifrar nada; vazio se o pedido nao existe. */
 	Optional<PedidoParaMural> paraMural(UUID id);
 
+	/** Mural: ate {@code limite} pedidos que escolheram o mural na entrega, com oracao pronta, triados, com dono e ainda nao tratados. */
+	List<EscolhaDoMural> escolhasProntasParaOMural(int limite);
+
+	/** A tarefa do mural tratou o pedido (levou a fila ou descartou). Exige transacao do chamador. */
+	void marcarEnviadoAoMural(UUID id);
+
 	/** Em lote e sem PII (nem decifra nada): ids inexistentes ficam de fora. */
 	Map<UUID, PedidoResumo> resumos(Collection<UUID> ids);
 

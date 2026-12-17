@@ -29,6 +29,7 @@ public class CriacaoDePedido {
 
 	/** Versao vigente da politica de privacidade que o consentimento registra. */
 	public static final String POLITICA_VERSAO = "1";
+	static final String MURAL_SEM_CONSENTIMENTO = "Para levar seu clamor ao mural, marque que você concorda. Ou escolha \"Só eu\".";
 
 	private final PedidoRepository pedidos;
 	private final CatalogoApi catalogo;
@@ -79,7 +80,7 @@ public class CriacaoDePedido {
 			throw new ErroDeNegocio(HttpStatus.TOO_MANY_REQUESTS, "gratuito_diario", "Limite diário de orações gratuitas.",
 					"Você já recebeu uma oração gratuita nas últimas 24 horas. Volte amanhã para pedir outra — estamos com você.");
 		}
-		var p = registrar(Pedido.gratuito(dados(usuarioId, plano.id(), null, 0, n, ip), hmac, agora));
+		var p = registrar(Pedido.gratuito(dados(usuarioId, plano.id(), null, 0, n, ip), hmac, agora), n);
 		eventos.publishEvent(new GeracaoSolicitada(p.getId()));
 		return p;
 	}
@@ -88,7 +89,7 @@ public class CriacaoDePedido {
 	@Transactional
 	public Pedido criarFreemium(NovoPedido n, String ip) {
 		var plano = catalogo.planoGratuito();
-		return registrar(Pedido.freemium(dados(null, plano.id(), null, 0, n, ip), hmac, relogio.instant()));
+		return registrar(Pedido.freemium(dados(null, plano.id(), null, 0, n, ip), hmac, relogio.instant()), n);
 	}
 
 	private Pedido pago(Long usuarioId, NovoPedido n, Long planoEscolhido, String ip) {
@@ -114,19 +115,21 @@ public class CriacaoDePedido {
 		}
 		if (!erros.isEmpty()) throw dadosInvalidos(erros);
 		if (plano == null) plano = catalogo.inferirPlano(n.valorCentavos());
-		var p = registrar(Pedido.novo(dados(usuarioId, plano.id(), n.instituicao(), n.valorCentavos(), n, ip), hmac, relogio.instant()));
+		var p = registrar(Pedido.novo(dados(usuarioId, plano.id(), n.instituicao(), n.valorCentavos(), n, ip), hmac, relogio.instant()), n);
 		lembrete.agendar(p.getId()); // quem fecha a pagina do Pix recebe o caminho de volta
 		return p;
 	}
 
 	/** Grava e publica {@link PedidoRegistrado} na mesma transacao (o {@code oracao} enfileira a triagem de crise). */
-	private Pedido registrar(Pedido novo) {
+	private Pedido registrar(Pedido novo, NovoPedido n) {
+		novo.escolherMural(n.mural(), relogio.instant());
 		var p = pedidos.saveAndFlush(novo);
 		eventos.publishEvent(new PedidoRegistrado(p.getId()));
 		return p;
 	}
 
 	private Pedido.Dados dados(Long usuarioId, Long planoId, Long instituicaoId, long valor, NovoPedido n, String ip) {
+		if (n.muralSemConsentimento()) throw dadosInvalidos(List.of(new ErroDeCampo("muralConsentimento", MURAL_SEM_CONSENTIMENTO)));
 		var cpf = n.cpfCnpj().replaceAll("\\D", ""); // so digitos: o que o provedor de pagamento espera e o HMAC usa
 		return new Pedido.Dados(usuarioId, planoId, instituicaoId, valor, n.nome(), n.email(), cpf, n.telefone(), n.idade(),
 				n.sexo(), n.pedidoOracao(), relogio.instant(), ip, POLITICA_VERSAO, n.tema());

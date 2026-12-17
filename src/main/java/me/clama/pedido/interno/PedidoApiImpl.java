@@ -174,6 +174,21 @@ class PedidoApiImpl implements PedidoApi {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<me.clama.pedido.EscolhaDoMural> escolhasProntasParaOMural(int limite) {
+		return pedidos.prontosParaOMural(org.springframework.data.domain.PageRequest.of(0, limite)).stream()
+				.map(p -> new me.clama.pedido.EscolhaDoMural(p.getId(), p.getUsuarioId(), p.getTema(), "COM_NOME".equals(p.getMuralVisibilidade()),
+						p.getMuralConsentidoEm(), Boolean.TRUE.equals(p.getRisco()), p.getPedidoOracao()))
+				.toList();
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void marcarEnviadoAoMural(UUID id) {
+		pedidos.findById(id).orElseThrow(PedidoNaoEncontradoException::new).marcarEnviadoAoMural(relogio.instant());
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<me.clama.pedido.PedidoParaMural> paraMural(UUID id) {
 		return pedidos.findById(id).map(p -> new me.clama.pedido.PedidoParaMural(p.getUsuarioId(), p.getStatus(), p.getTema(), p.getRisco()));
 	}

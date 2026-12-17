@@ -99,6 +99,11 @@ public class Pedido {
 	private Instant pagoEm;
 	private Instant enviadaEm;
 
+	/** Mural (Onda 2): a escolha da entrega, o consentimento dela e quando o clamor foi levado a fila do mural. */
+	private String muralVisibilidade;
+	private Instant muralConsentidoEm;
+	private Instant muralEnviadoEm;
+
 	protected Pedido() {}
 
 	/** Pedido pago depois: nasce AGUARDANDO_PAGAMENTO. Os HMACs de busca saem do e-mail e do CPF/CNPJ (nulo se nao informado). */
@@ -257,7 +262,22 @@ public class Pedido {
 	 * Exclusao LGPD de pedido que o registro contabil manda manter: fica status, valor, plano, instituicao e datas; vai
 	 * toda a PII (e-mail e HMAC vazios porque as colunas sao NOT NULL), o texto, a oracao, o IP e o dono.
 	 */
+	/** Escolha da entrega: so ANONIMO e COM_NOME ficam (com a data do consentimento); o resto vale "so eu". */
+	public void escolherMural(String visibilidade, Instant consentidoEm) {
+		if ("ANONIMO".equals(visibilidade) || "COM_NOME".equals(visibilidade)) {
+			this.muralVisibilidade = visibilidade;
+			this.muralConsentidoEm = consentidoEm.truncatedTo(ChronoUnit.MICROS);
+		}
+	}
+
+	/** A tarefa do mural ja tratou o pedido (levou a fila ou descartou): nunca de novo. */
+	public void marcarEnviadoAoMural(Instant agora) {
+		this.muralEnviadoEm = agora.truncatedTo(ChronoUnit.MICROS);
+	}
+
 	public void anonimizar() {
+		muralVisibilidade = null;
+		muralConsentidoEm = null;
 		nome = "";
 		email = "";
 		emailHmac = "";
@@ -297,6 +317,8 @@ public class Pedido {
 	public String getPedidoOracao() { return pedidoOracao; }
 	public String getOracao() { return oracao; }
 	public Boolean getRisco() { return risco; }
+	public String getMuralVisibilidade() { return muralVisibilidade; }
+	public Instant getMuralConsentidoEm() { return muralConsentidoEm; }
 	public Instant getConsentidoEm() { return consentidoEm; }
 	public String getConsentimentoIp() { return consentimentoIp; }
 	public String getConsentimentoVersao() { return consentimentoVersao; }

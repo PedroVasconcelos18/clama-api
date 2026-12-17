@@ -1063,6 +1063,15 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "mural" : {
+            "maxLength" : 10,
+            "minLength" : 0,
+            "pattern" : "SO_EU|ANONIMO|COM_NOME",
+            "type" : "string"
+          },
+          "muralConsentimento" : {
+            "type" : "boolean"
+          },
           "nome" : {
             "maxLength" : 120,
             "minLength" : 0,

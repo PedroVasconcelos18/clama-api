@@ -60,6 +60,41 @@ class TarefasDoMural {
 	}
 
 	/**
+	 * {@code levar-ao-mural}, a cada 5 minutos: quem escolheu o mural na entrega entra na fila do admin assim que a oracao
+	 * fica pronta e a triagem de crise termina sem risco. Um pedido por transacao: um erro nao segura os outros.
+	 */
+	@Component
+	static class Levar extends TarefaRecorrente {
+
+		private final me.clama.pedido.PedidoApi pedidos;
+		private final Mural mural;
+
+		Levar(me.clama.pedido.PedidoApi pedidos, Mural mural) {
+			super("levar-ao-mural", "0 */5 * * * *");
+			this.pedidos = pedidos;
+			this.mural = mural;
+		}
+
+		@Override
+		protected String executar(boolean dryRun) {
+			var prontos = pedidos.escolhasProntasParaOMural(100);
+			if (dryRun) return prontos.size() + " pedido(s) prontos para o mural (simulação)";
+			int fila = 0, falhas = 0;
+			for (var e : prontos) {
+				try {
+					if (mural.levar(e)) fila++;
+				} catch (RuntimeException ex) {
+					falhas++;
+					LOG.warn("levar-ao-mural: falhou (pedido_id={}, erro={})", e.id(), ex.getClass().getSimpleName());
+				}
+			}
+			var resumo = fila + " clamor(es) na fila do mural, " + (prontos.size() - fila - falhas) + " descartado(s)";
+			if (falhas > 0) throw new FalhaParcial(resumo + ", " + falhas + " falha(s)");
+			return resumo;
+		}
+	}
+
+	/**
 	 * {@code purgar-mural}, as 03:20: no ar ha mais de 30 dias, ou parado (pendente, recusado) criado ha mais de 30 dias, sai
 	 * do banco com as oracoes (CASCADE). A pessoa pode abrir de novo pela jornada enquanto o pedido existir.
 	 */
