@@ -38,6 +38,14 @@
         },
         "type" : "object"
       },
+      "AprovacaoNoMural" : {
+        "properties" : {
+          "trecho" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Arrecadado" : {
         "properties" : {
           "arrecadadoCentavos" : {
@@ -162,6 +170,38 @@
         "required" : [ "email" ],
         "type" : "object"
       },
+      "CartaoDoMural" : {
+        "properties" : {
+          "autor" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "meu" : {
+            "type" : "boolean"
+          },
+          "oracoes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "orei" : {
+            "type" : "boolean"
+          },
+          "publicadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tema" : {
+            "type" : "string"
+          },
+          "trecho" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Clamor" : {
         "properties" : {
           "texto" : {
@@ -171,6 +211,47 @@
           }
         },
         "required" : [ "texto" ],
+        "type" : "object"
+      },
+      "ClamorParaAdmin" : {
+        "properties" : {
+          "autor" : {
+            "type" : "string"
+          },
+          "comNome" : {
+            "type" : "boolean"
+          },
+          "criadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "denunciado" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "motivoRecusa" : {
+            "type" : "string"
+          },
+          "publicadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sinalizado" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "tema" : {
+            "type" : "string"
+          },
+          "trecho" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "CobrancaDoPedido" : {
@@ -768,6 +849,50 @@
         },
         "type" : "object"
       },
+      "MeuClamor" : {
+        "properties" : {
+          "comNome" : {
+            "type" : "boolean"
+          },
+          "expiraEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "motivoRecusa" : {
+            "type" : "string"
+          },
+          "oracoes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "palavras" : {
+            "additionalProperties" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "object"
+          },
+          "pedidoId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "publicadoEm" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "trecho" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MudancaDeInstituicao" : {
         "properties" : {
           "ativo" : {
@@ -1016,6 +1141,27 @@
         "required" : [ "nome", "valorCentavos" ],
         "type" : "object"
       },
+      "OracaoNoMural" : {
+        "properties" : {
+          "oracoes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "orei" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "OracaoPedida" : {
+        "properties" : {
+          "palavra" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageMetadata" : {
         "properties" : {
           "number" : {
@@ -1186,6 +1332,21 @@
           }
         },
         "required" : [ "content", "page" ],
+        "type" : "object"
+      },
+      "PaginaDoMural" : {
+        "properties" : {
+          "itens" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CartaoDoMural"
+            },
+            "type" : "array"
+          },
+          "oracoesHoje" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "ParaAdmin" : {
@@ -1798,6 +1959,24 @@
         "required" : [ "comProfeciaEVersiculos", "comVersiculo", "gratuito", "simples", "sistema" ],
         "type" : "object"
       },
+      "PublicacaoNoMural" : {
+        "properties" : {
+          "comNome" : {
+            "type" : "boolean"
+          },
+          "consentimento" : {
+            "type" : "boolean"
+          },
+          "pedidoId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "trecho" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "QuitacaoEmLote" : {
         "properties" : {
           "ate" : {
@@ -1841,6 +2020,14 @@
           "totalCentavos" : {
             "format" : "int64",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "RecusaNoMural" : {
+        "properties" : {
+          "motivo" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -3210,6 +3397,96 @@
           }
         },
         "tags" : [ "metricas-controller" ]
+      }
+    },
+    "/api/admin/mural" : {
+      "get" : {
+        "operationId" : "filaDoMural",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "default" : "PENDENTE",
+            "enum" : [ "PENDENTE", "PUBLICADO", "RECUSADO" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ClamorParaAdmin"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "mural-admin-controller" ]
+      }
+    },
+    "/api/admin/mural/{id}/aprovar" : {
+      "post" : {
+        "operationId" : "aprovarNoMural",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AprovacaoNoMural"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mural-admin-controller" ]
+      }
+    },
+    "/api/admin/mural/{id}/recusar" : {
+      "post" : {
+        "operationId" : "recusarNoMural",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecusaNoMural"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mural-admin-controller" ]
       }
     },
     "/api/admin/pedidos" : {
@@ -4796,6 +5073,157 @@
           }
         },
         "tags" : [ "metas-controller" ]
+      }
+    },
+    "/api/mural" : {
+      "get" : {
+        "operationId" : "verMural",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tema",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaDoMural"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "mural-controller" ]
+      }
+    },
+    "/api/mural/meus" : {
+      "get" : {
+        "operationId" : "meusNoMural",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeuClamor"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "mural-controller" ]
+      },
+      "post" : {
+        "operationId" : "publicarNoMural",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PublicacaoNoMural"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeuClamor"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "mural-controller" ]
+      }
+    },
+    "/api/mural/meus/{id}" : {
+      "delete" : {
+        "operationId" : "revogarDoMural",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mural-controller" ]
+      }
+    },
+    "/api/mural/{id}/denuncia" : {
+      "post" : {
+        "operationId" : "denunciarNoMural",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "mural-controller" ]
+      }
+    },
+    "/api/mural/{id}/oracoes" : {
+      "post" : {
+        "operationId" : "orarNoMural",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OracaoPedida"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OracaoNoMural"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "mural-controller" ]
       }
     },
     "/api/pedidos" : {

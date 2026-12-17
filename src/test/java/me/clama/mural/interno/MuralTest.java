@@ -1,0 +1,263 @@
+package me.clama.mural.interno;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import me.clama.BancoDeTeste;
+import me.clama.conta.interno.Papel;
+import me.clama.conta.interno.UsuarioRepository;
+import me.clama.conta.web.Navegador;
+import me.clama.infra.cripto.HmacDeIdentificador;
+import me.clama.infra.seguranca.LimiteDeTaxa;
+import me.clama.pedido.interno.Pedido;
+import me.clama.pedido.interno.PedidoRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@Import(BancoDeTeste.class)
+class MuralTest {
+
+	@LocalServerPort int porta;
+	@Autowired JdbcTemplate jdbc;
+	@Autowired UsuarioRepository usuarios;
+	@Autowired PasswordEncoder encoder;
+	@Autowired LimiteDeTaxa limite;
+	@Autowired PedidoRepository pedidos;
+	@Autowired HmacDeIdentificador hmac;
+	@Autowired Clock relogio;
+	@Autowired TarefasDoMural.Purga purga;
+
+	record Logado(Navegador nav, Long id) {}
+
+	@BeforeEach
+	@AfterEach
+	void limpar() {
+		limite.limpar();
+		jdbc.update("delete from mural_clamor");
+		jdbc.update("delete from pedido");
+		jdbc.update("delete from usuario where email like 'mur-%'");
+		jdbc.update("delete from plano where nome like 'Mural-%'");
+	}
+
+	@Test
+	void fluxoCompleto_publicarModerarOrarEAutorVeAsPalavras() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var pedido = pedido(autor.id(), "ENVIADA", false);
+
+		var pub = autor.nav().post("/api/mural/meus", json(Map.of("pedidoId", pedido, "trecho", "Peço oração pela saúde da minha mãe.",
+				"comNome", false, "consentimento", true)));
+		assertThat(pub.statusCode()).as(pub.body()).isEqualTo(201);
+		assertThat(json(pub).get("status").asString()).isEqualTo("PENDENTE");
+		assertThat(itens(anonimo().get("/api/mural"))).isZero(); // pendente nao aparece
+
+		var admin = logado(Papel.ADMIN);
+		var fila = json(admin.nav().get("/api/admin/mural"));
+		assertThat(fila.size()).isEqualTo(1);
+		var id = fila.get(0).get("id").asLong();
+		assertThat(admin.nav().post("/api/admin/mural/" + id + "/aprovar", json(Map.of("trecho", "Peço oração pela saúde da minha mãe, por favor.")))
+				.statusCode()).isEqualTo(204);
+
+		var lista = json(anonimo().get("/api/mural"));
+		assertThat(lista.get("itens").size()).isEqualTo(1);
+		var cartao = lista.get("itens").get(0);
+		assertThat(cartao.get("trecho").asString()).endsWith("por favor."); // o trecho editado pelo admin
+		assertThat(cartao.get("autor").isNull()).isTrue(); // sem nome
+		assertThat(cartao.has("usuarioId") || cartao.has("pedidoId")).isFalse();
+		assertThat(cartao.get("tema").asString()).isEqualTo("familia");
+
+		var quemOra = logado(Papel.CLIENTE);
+		var orou = quemOra.nav().post("/api/mural/" + id + "/oracoes", json(Map.of("palavra", 2)));
+		assertThat(orou.statusCode()).as(orou.body()).isEqualTo(200);
+		assertThat(json(orou).get("oracoes").asLong()).isEqualTo(1);
+		assertThat(json(quemOra.nav().post("/api/mural/" + id + "/oracoes", "{}")).get("oracoes").asLong()).isEqualTo(1); // uma por conta
+		var visto = json(quemOra.nav().get("/api/mural")).get("itens").get(0);
+		assertThat(visto.get("orei").asBoolean()).isTrue();
+		assertThat(json(quemOra.nav().get("/api/mural")).get("oracoesHoje").asLong()).isEqualTo(1);
+
+		assertThat(autor.nav().post("/api/mural/" + id + "/oracoes", "{}").statusCode()).isEqualTo(409); // o proprio
+
+		var meus = json(autor.nav().get("/api/mural/meus"));
+		assertThat(meus.get(0).get("status").asString()).isEqualTo("PUBLICADO");
+		assertThat(meus.get(0).get("oracoes").asLong()).isEqualTo(1);
+		assertThat(meus.get(0).get("palavras").get("Você não está só").asLong()).isEqualTo(1);
+		assertThat(meus.get(0).toString()).doesNotContain(String.valueOf(quemOra.id()) + ",").doesNotContain("mur-");
+	}
+
+	@Test
+	void comNomeMostraONomePublico() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		publicarEAprovar(autor, pedido(autor.id(), "ENVIADA", false), true);
+		assertThat(json(anonimo().get("/api/mural")).get("itens").get(0).get("autor").asString()).isEqualTo("Maria T.");
+	}
+
+	@Test
+	void anonimoNaoOraNemPublica() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var id = publicarEAprovar(autor, pedido(autor.id(), "ENVIADA", false), false);
+		assertThat(anonimo().post("/api/mural/" + id + "/oracoes", "{}").statusCode()).isEqualTo(401);
+		assertThat(anonimo().get("/api/mural/meus").statusCode()).isEqualTo(401);
+		assertThat(anonimo().get("/api/admin/mural").statusCode()).isEqualTo(401);
+		assertThat(autor.nav().get("/api/admin/mural").statusCode()).isEqualTo(403);
+	}
+
+	@Test
+	void semConsentimentoNaoPublica() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var res = autor.nav().post("/api/mural/meus", json(Map.of("pedidoId", pedido(autor.id(), "ENVIADA", false),
+				"trecho", "Um clamor qualquer aqui.", "comNome", false, "consentimento", false)));
+		assertThat(res.statusCode()).isEqualTo(400);
+		assertThat(jdbc.queryForObject("select count(*) from mural_clamor", Long.class)).isZero();
+	}
+
+	@Test
+	void pedidoComRiscoNuncaVaiAoMural() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var res = publicar(autor, pedido(autor.id(), "ENVIADA", true), false);
+		assertThat(res.statusCode()).isEqualTo(409);
+		assertThat(json(res).get("codigo").asString()).isEqualTo("mural_risco");
+	}
+
+	@Test
+	void pedidoSemTriagemOuSemOracaoEspera() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		assertThat(json(publicar(autor, pedido(autor.id(), "ENVIADA", null), false)).get("codigo").asString()).isEqualTo("mural_triagem");
+		assertThat(json(publicar(autor, pedido(autor.id(), "AGUARDANDO_PAGAMENTO", false), false)).get("codigo").asString()).isEqualTo("mural_cedo");
+	}
+
+	@Test
+	void pedidoDeOutraPessoaE404() throws Exception {
+		var dono = logado(Papel.CLIENTE);
+		var outro = logado(Papel.CLIENTE);
+		assertThat(publicar(outro, pedido(dono.id(), "ENVIADA", false), false).statusCode()).isEqualTo(404);
+	}
+
+	@Test
+	void numeroDeTelefoneSobeSinalizado() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var res = autor.nav().post("/api/mural/meus", json(Map.of("pedidoId", pedido(autor.id(), "ENVIADA", false),
+				"trecho", "Me liguem no (11) 99999-0000 por favor", "comNome", false, "consentimento", true)));
+		assertThat(res.statusCode()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("select sinalizado from mural_clamor", Boolean.class)).isTrue();
+	}
+
+	@Test
+	void denunciaTiraDoArEVoltaAFila() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var id = publicarEAprovar(autor, pedido(autor.id(), "ENVIADA", false), false);
+		var outro = logado(Papel.CLIENTE);
+		assertThat(outro.nav().post("/api/mural/" + id + "/denuncia", "{}").statusCode()).isEqualTo(204);
+		assertThat(itens(anonimo().get("/api/mural"))).isZero();
+		var fila = json(logado(Papel.ADMIN).nav().get("/api/admin/mural"));
+		assertThat(fila.get(0).get("denunciado").asBoolean()).isTrue();
+	}
+
+	@Test
+	void recusaComMotivoEReenvio() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var pedido = pedido(autor.id(), "ENVIADA", false);
+		publicar(autor, pedido, false);
+		var admin = logado(Papel.ADMIN);
+		var id = json(admin.nav().get("/api/admin/mural")).get(0).get("id").asLong();
+		assertThat(admin.nav().post("/api/admin/mural/" + id + "/recusar", json(Map.of("motivo", "x"))).statusCode()).isEqualTo(400);
+		assertThat(admin.nav().post("/api/admin/mural/" + id + "/recusar", json(Map.of("motivo", "Tem o nome de outra pessoa."))).statusCode()).isEqualTo(204);
+		var meus = json(autor.nav().get("/api/mural/meus"));
+		assertThat(meus.get(0).get("status").asString()).isEqualTo("RECUSADO");
+		assertThat(meus.get(0).get("motivoRecusa").asString()).isEqualTo("Tem o nome de outra pessoa.");
+		assertThat(publicar(autor, pedido, false).statusCode()).isEqualTo(201); // reenvio troca a recusa
+		assertThat(publicar(autor, pedido, false).statusCode()).isEqualTo(409); // ja na fila
+	}
+
+	@Test
+	void revogarTiraDoArNaHora() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var id = publicarEAprovar(autor, pedido(autor.id(), "ENVIADA", false), false);
+		assertThat(logado(Papel.CLIENTE).nav().delete("/api/mural/meus/" + id).statusCode()).isEqualTo(404); // so o autor
+		assertThat(autor.nav().delete("/api/mural/meus/" + id).statusCode()).isEqualTo(204);
+		assertThat(itens(anonimo().get("/api/mural"))).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from mural_clamor", Long.class)).isZero();
+	}
+
+	@Test
+	void purgaApagaDepoisDe30Dias() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var id = publicarEAprovar(autor, pedido(autor.id(), "ENVIADA", false), false);
+		assertThat(purga.executar(false)).isEqualTo("0 clamor(es) apagados");
+		jdbc.update("update mural_clamor set expira_em = now() - interval '1 minute' where id = ?", id);
+		assertThat(itens(anonimo().get("/api/mural"))).isZero(); // expirado nem aparece
+		assertThat(purga.executar(false)).isEqualTo("1 clamor(es) apagados");
+	}
+
+	@Test
+	void exclusaoDaContaLevaOClamor() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		publicarEAprovar(autor, pedido(autor.id(), "ENVIADA", false), false);
+		jdbc.update("delete from pedido");
+		jdbc.update("delete from usuario where id = ?", autor.id());
+		assertThat(jdbc.queryForObject("select count(*) from mural_clamor", Long.class)).isZero();
+	}
+
+	// ---
+
+	long publicarEAprovar(Logado autor, UUID pedido, boolean comNome) throws Exception {
+		assertThat(publicar(autor, pedido, comNome).statusCode()).isEqualTo(201);
+		var id = jdbc.queryForObject("select id from mural_clamor where pedido_id = ?", Long.class, pedido);
+		assertThat(logado(Papel.ADMIN).nav().post("/api/admin/mural/" + id + "/aprovar", "{}").statusCode()).isEqualTo(204);
+		return id;
+	}
+
+	java.net.http.HttpResponse<String> publicar(Logado autor, UUID pedido, boolean comNome) throws Exception {
+		return autor.nav().post("/api/mural/meus", json(Map.of("pedidoId", pedido, "trecho", "Peço oração pela minha família.",
+				"comNome", comNome, "consentimento", true)));
+	}
+
+	UUID pedido(Long dono, String status, Boolean risco) {
+		var agora = relogio.instant();
+		var plano = jdbc.queryForObject("insert into plano (nome, valor_centavos, complexidade, tipo, ordem) values (?, 0, 'SIMPLES', 'COMUM', 1) returning id", Long.class, "Mural-" + UUID.randomUUID());
+		var d = new Pedido.Dados(dono, plano, null, 0, "Maria Teste", "maria@exemplo.com", null, null, null, null,
+				"Pela família", agora, null, "1", "familia");
+		var p = pedidos.saveAndFlush(Pedido.novo(d, hmac, agora));
+		jdbc.update("update pedido set status = ?, risco = ? where id = ?", status, risco, p.getId());
+		return p.getId();
+	}
+
+	Logado logado(Papel papel) throws Exception {
+		var email = "mur-" + UUID.randomUUID() + "@exemplo.com";
+		var u = Navegador.usuario(usuarios, encoder, email, "senha-forte-123", papel);
+		u.renomear("Maria Teste");
+		usuarios.saveAndFlush(u);
+		var nav = new Navegador(porta);
+		var res = nav.login(email, "senha-forte-123");
+		if (res.statusCode() != 200) throw new IllegalStateException("login falhou: " + res.body());
+		return new Logado(nav, u.getId());
+	}
+
+	Navegador anonimo() throws Exception {
+		var nav = new Navegador(porta);
+		nav.get("/api/auth/eu");
+		return nav;
+	}
+
+	static int itens(java.net.http.HttpResponse<String> res) {
+		return json(res).get("itens").size();
+	}
+
+	static String json(Object o) {
+		return Navegador.JSON.writeValueAsString(o);
+	}
+
+	static tools.jackson.databind.JsonNode json(java.net.http.HttpResponse<String> res) {
+		return Navegador.json(res);
+	}
+}

@@ -44,6 +44,9 @@ public interface PedidoApi {
 	/** A conta dona do pedido; vazio se o pedido nao existe ou nao tem dono. */
 	Optional<Long> donoDe(UUID id);
 
+	/** Mural: dono, status, tema e risco, sem decifrar nada; vazio se o pedido nao existe. */
+	Optional<PedidoParaMural> paraMural(UUID id);
+
 	/** Em lote e sem PII (nem decifra nada): ids inexistentes ficam de fora. */
 	Map<UUID, PedidoResumo> resumos(Collection<UUID> ids);
 
