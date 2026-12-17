@@ -59,11 +59,10 @@ class DoacaoTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void doacaoSemInstituicaoE400() throws Exception {
+	void doacaoSemInstituicaoEAceita() throws Exception {
 		turnstileAprova(true);
 		var res = anonimo().post("/api/doacoes", json(com(doacao(), "valorCentavos", 3000)));
-		assertThat(res.statusCode()).isEqualTo(400);
-		assertThat(erroDe(res, "instituicao")).isEqualTo("Escolha a instituição que vai receber parte da sua contribuição.");
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(201);
 	}
 
 	@Test

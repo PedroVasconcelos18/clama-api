@@ -108,9 +108,8 @@ public class CriacaoDePedido {
 				erros.add(new ErroDeCampo("valorCentavos", "O valor mínimo para este plano é " + Dinheiro.reais(plano.valorCentavos()) + "."));
 			}
 		}
-		if (n.instituicao() == null) {
-			erros.add(new ErroDeCampo("instituicao", "Escolha a instituição que vai receber parte da sua contribuição."));
-		} else if (catalogo.instituicaoAtiva(n.instituicao()).isEmpty()) {
+		// instituicao e opcional: sem ela, nao ha repasse (Repasses.registrar ignora) e tudo fica com o Clama
+		if (n.instituicao() != null && catalogo.instituicaoAtiva(n.instituicao()).isEmpty()) {
 			erros.add(new ErroDeCampo("instituicao", "Não encontramos essa instituição. Escolha uma da lista, por favor."));
 		}
 		if (!erros.isEmpty()) throw dadosInvalidos(erros);

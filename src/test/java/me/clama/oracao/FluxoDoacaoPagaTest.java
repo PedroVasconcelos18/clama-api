@@ -123,6 +123,10 @@ class FluxoDoacaoPagaTest {
 
 	/** Doacao anonima de maria@exemplo.com, Pix e o webhook assinado do MP aprovando; devolve o id do pedido. */
 	UUID doarEPagar() throws Exception {
+		return doarEPagar(true);
+	}
+
+	UUID doarEPagar(boolean comInstituicao) throws Exception {
 		// 1. doacao anonima
 		var nav = new Navegador(porta);
 		nav.get("/api/auth/eu");
@@ -132,7 +136,8 @@ class FluxoDoacaoPagaTest {
 		corpo.put("cpfCnpj", "529.982.247-25");
 		corpo.put("pedidoOracao", "Pela minha família");
 		corpo.put("valorCentavos", 3000);
-		corpo.put("instituicao", jdbc.queryForObject("insert into instituicao (nome, ativo) values ('Casa', true) returning id", Long.class));
+		if (comInstituicao)
+			corpo.put("instituicao", jdbc.queryForObject("insert into instituicao (nome, ativo) values ('Casa', true) returning id", Long.class));
 		corpo.put("consentAceito", true);
 		corpo.put("turnstileToken", "token-ok");
 		corpo.put("deviceHash", "abcdef1234567890");
@@ -240,6 +245,16 @@ class FluxoDoacaoPagaTest {
 		});
 		FORA.verify(1, postRequestedFor(urlEqualTo("/v1/messages"))
 				.withRequestBody(matchingJsonPath("$.messages[0].content", containing("Pedido: Pela minha família"))));
+		assertThat(caixa.para("contato@clama.me")).isEmpty(); // nenhum alerta
+	}
+
+	@Test
+	void doacaoPagaSemInstituicaoViraOracaoSemRepasse() throws Exception {
+		foraResponde();
+		var id = doarEPagar(false);
+		await().atMost(Duration.ofSeconds(20)).until(() -> Navegador.json(new Navegador(porta).get("/api/pedidos/" + id))
+				.get("status").asString().equals("ENVIADA"));
+		assertThat(jdbc.queryForObject("select count(*) from repasse", Integer.class)).isZero();
 		assertThat(caixa.para("contato@clama.me")).isEmpty(); // nenhum alerta
 	}
 }

@@ -53,13 +53,12 @@ class CriarPedidoTest extends PedidoWebTeste {
 	}
 
 	@Test
-	void pedidoPagoSemInstituicaoE400() throws Exception {
+	void pedidoPagoSemInstituicaoEAceito() throws Exception {
 		var u = logado();
-		var msg = "Escolha a instituição que vai receber parte da sua contribuição.";
 		var res = u.nav().post("/api/pedidos", json(com(corpo(), "valorCentavos", 3000)));
-		assertThat(res.statusCode()).isEqualTo(400);
-		assertThat(corpo(res).get("erros").get(0).get("campo").asString()).isEqualTo("instituicao");
-		assertThat(corpo(res).get("erros").get(0).get("mensagem").asString()).isEqualTo(msg);
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(201);
+		var p = pedidos.findById(java.util.UUID.fromString(corpo(res).get("id").asString())).orElseThrow();
+		assertThat(p.getInstituicaoId()).isNull();
 	}
 
 	@Test
