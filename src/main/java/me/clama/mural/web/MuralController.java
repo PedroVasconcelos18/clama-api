@@ -2,6 +2,7 @@ package me.clama.mural.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import me.clama.infra.seguranca.ClienteIp;
@@ -35,9 +36,11 @@ class MuralController {
 	}
 
 	@GetMapping("/api/mural")
-	Mural.PaginaDoMural verMural(@RequestParam(required = false) @Size(max = 20) String tema, Authentication auth, HttpServletRequest req) {
+	Mural.PaginaDoMural verMural(@RequestParam(required = false) @Size(max = 20) String tema,
+			@RequestParam(required = false) Instant antesDe, @RequestParam(required = false) Long antesId, Authentication auth,
+			HttpServletRequest req) {
 		var viewer = auth == null || auth instanceof AnonymousAuthenticationToken ? null : Long.valueOf(auth.getName());
-		return mural.listar(viewer, tema == null || tema.isBlank() ? null : tema, ClienteIp.de(req));
+		return mural.listar(viewer, tema == null || tema.isBlank() ? null : tema, antesDe, antesId, ClienteIp.de(req));
 	}
 
 	@PostMapping("/api/mural/{id}/oracoes")

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -85,7 +86,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, UUID>, org.sprin
 	int apagar(java.util.Collection<UUID> ids);
 
 	/** Pedidos do usuario no intervalo (inclusivo), mais recentes primeiro. */
-	List<Pedido> findByUsuarioIdAndCriadoEmBetweenOrderByCriadoEmDesc(Long usuarioId, Instant de, Instant ate);
+	List<Pedido> findByUsuarioIdAndCriadoEmBetweenOrderByCriadoEmDesc(Long usuarioId, Instant de, Instant ate, Limit limite);
 
 	@Query("select count(p) > 0 from Pedido p where p.status = me.clama.pedido.StatusPedido.AGUARDANDO_CONFIRMACAO_EMAIL and p.criadoEm >= :desde and (p.emailHmac = :emailHmac or p.cpfHmac = :cpfHmac)")
 	boolean existePendente(String emailHmac, String cpfHmac, Instant desde);

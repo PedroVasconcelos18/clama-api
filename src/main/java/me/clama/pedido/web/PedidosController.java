@@ -23,6 +23,7 @@ import me.clama.pedido.StatusPedido;
 import me.clama.pedido.interno.CriacaoDePedido;
 import me.clama.pedido.interno.Pedido;
 import me.clama.pedido.interno.PedidoRepository;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -110,15 +111,22 @@ class PedidosController {
 				p.valorCentavos(), p.criadoEm(), creditos ? MENSAGEM_CREDITOS : null, oracao, primeiro);
 	}
 
-	/** Pedidos do logado, mais recentes primeiro; {@code from} e {@code to} sao dias (AAAA-MM-DD) em Sao Paulo, inclusivos. */
+	/**
+	 * Pedidos do logado, mais recentes primeiro; {@code from} e {@code to} sao dias (AAAA-MM-DD) em Sao Paulo, inclusivos.
+	 * Paginacao opcional: {@code limite} (1 a 50) e {@code antes} (o {@code criadoEm} do ultimo da pagina anterior). Sem
+	 * {@code limite}, vem tudo, como antes.
+	 */
 	@GetMapping("/api/conta/pedidos")
 	List<PedidoDaConta> daConta(Authentication auth, @RequestParam(required = false) String from,
-			@RequestParam(required = false) String to) {
+			@RequestParam(required = false) String to, @RequestParam(required = false) Instant antes,
+			@RequestParam(required = false) Integer limite) {
 		var dia1 = dia(from);
 		var dia2 = dia(to);
 		var inicio = dia1 == null ? SEM_INICIO : dia1.atStartOfDay(FUSO).toInstant();
 		var fim = dia2 == null ? SEM_FIM : dia2.plusDays(1).atStartOfDay(FUSO).toInstant().minusNanos(1000); // o banco guarda micro
-		var lista = pedidos.findByUsuarioIdAndCriadoEmBetweenOrderByCriadoEmDesc(Long.valueOf(auth.getName()), inicio, fim);
+		if (antes != null && antes.minusNanos(1000).isBefore(fim)) fim = antes.minusNanos(1000);
+		var lista = pedidos.findByUsuarioIdAndCriadoEmBetweenOrderByCriadoEmDesc(Long.valueOf(auth.getName()), inicio, fim,
+				limite == null ? Limit.unlimited() : Limit.of(Math.clamp(limite, 1, 50)));
 		var planos = catalogo.planos(lista.stream().map(Pedido::getPlanoId).distinct().toList());
 		return lista.stream().map(p -> {
 			PlanoResumo plano = planos.get(p.getPlanoId());

@@ -41,6 +41,7 @@ public class Mural {
 	public static final Duration NO_AR = Duration.ofDays(30);
 	static final int MINIMO = 10;
 	static final int MAXIMO = 600;
+	public static final int POR_PAGINA = 12;
 
 	static final String SEM_CONSENTIMENTO = "Para publicar no mural, marque que você concorda.";
 	static final String TRECHO_CURTO = "Escreva um pouquinho mais para quem vai orar por você.";
@@ -59,7 +60,8 @@ public class Mural {
 	/** CartaoDoMural publico: o nome so com {@code comNome}; nunca id de conta nem de pedido. */
 	public record CartaoDoMural(Long id, String tema, String trecho, String autor, Instant publicadoEm, long oracoes, boolean orei, boolean meu) {}
 
-	public record PaginaDoMural(long oracoesHoje, List<CartaoDoMural> itens) {}
+	/** {@code total}: clamores no ar (com o filtro de tema); {@code temMais}: ha outra pagina depois desta. */
+	public record PaginaDoMural(long oracoesHoje, List<CartaoDoMural> itens, long total, boolean temMais) {}
 
 	/** Como o autor ve o proprio clamor na jornada. {@code palavras}: frase -> quantas vezes. */
 	public record MeuClamor(Long id, UUID pedidoId, String status, String trecho, boolean comNome, String motivoRecusa,
@@ -94,23 +96,32 @@ public class Mural {
 
 	// --- publico ---
 
-	/** Os 50 mais recentes no ar; {@code viewer} nulo = anonimo. ponytail: sem paginacao, acrescentar quando passar de 50. */
+	/**
+	 * Os {@link #POR_PAGINA} mais recentes no ar; {@code viewer} nulo = anonimo. Proxima pagina: {@code antesDe} e
+	 * {@code antesId} do ultimo cartao (cursor, para um clamor novo no topo nao repetir cartao na pagina seguinte).
+	 */
 	@Transactional(readOnly = true)
-	public PaginaDoMural listar(Long viewer, String tema, String ip) {
+	public PaginaDoMural listar(Long viewer, String tema, Instant antesDe, Long antesId, String ip) {
 		limiteDeLeitura.exigir(new Cota("mural:leitura:ip:" + ip, 300, Duration.ofMinutes(1)));
 		var agora = agora();
+		var cursor = antesDe != null && antesId != null;
 		var linhas = jdbc.sql("""
 				select c.id, c.tema, c.trecho, c.usuario_id, c.com_nome, c.publicado_em,
 				  (select count(*) from mural_oracao o where o.clamor_id = c.id) as oracoes,
 				  exists (select 1 from mural_oracao o where o.clamor_id = c.id and o.usuario_id = :viewer) as orei
 				from mural_clamor c
 				where c.status = 'PUBLICADO' and c.expira_em > :agora and (cast(:tema as varchar) is null or c.tema = :tema)
-				order by c.publicado_em desc, c.id desc limit 50""")
+				  and (cast(:antesDe as timestamptz) is null or (c.publicado_em, c.id) < (cast(:antesDe as timestamptz), cast(:antesId as bigint)))
+				order by c.publicado_em desc, c.id desc limit :limite""")
 				.param("viewer", viewer == null ? -1L : viewer).param("agora", agora).param("tema", tema)
+				.param("antesDe", cursor ? OffsetDateTime.ofInstant(antesDe, ZoneOffset.UTC) : null).param("antesId", cursor ? antesId : null)
+				.param("limite", POR_PAGINA + 1)
 				.query((rs, n) -> new LinhaPublica(rs.getLong("id"), rs.getString("tema"), rs.getString("trecho"), rs.getLong("usuario_id"),
 						rs.getBoolean("com_nome"), rs.getObject("publicado_em", OffsetDateTime.class).toInstant(), rs.getLong("oracoes"),
 						rs.getBoolean("orei")))
 				.list();
+		var temMais = linhas.size() > POR_PAGINA;
+		if (temMais) linhas = linhas.subList(0, POR_PAGINA);
 		var nomes = conta.resumos(linhas.stream().filter(LinhaPublica::comNome).map(LinhaPublica::usuario).distinct().toList());
 		var itens = linhas.stream().map(l -> {
 			var u = l.comNome() ? nomes.get(l.usuario()) : null;
@@ -119,7 +130,11 @@ public class Mural {
 		}).toList();
 		var hoje = agora.toInstant().atZone(TarefaRecorrente.FUSO).toLocalDate().atStartOfDay(TarefaRecorrente.FUSO).toOffsetDateTime();
 		var oracoesHoje = jdbc.sql("select count(*) from mural_oracao where criado_em >= :hoje").param("hoje", hoje).query(Long.class).single();
-		return new PaginaDoMural(oracoesHoje, itens);
+		var total = jdbc.sql("""
+				select count(*) from mural_clamor
+				where status = 'PUBLICADO' and expira_em > :agora and (cast(:tema as varchar) is null or tema = :tema)""")
+				.param("agora", agora).param("tema", tema).query(Long.class).single();
+		return new PaginaDoMural(oracoesHoje, itens, total, temMais);
 	}
 
 	/** Uma por conta por clamor; repetir nao conta de novo. Clamor fora do ar: 404; o proprio: 409. */

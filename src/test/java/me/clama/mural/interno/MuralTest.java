@@ -241,6 +241,31 @@ class MuralTest {
 	}
 
 	@Test
+	void muralVemDe12Em12PeloCursorComTotal() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var agora = relogio.instant();
+		for (int i = 0; i < 14; i++) {
+			var em = java.sql.Timestamp.from(agora.minusSeconds(60L * (i + 1)));
+			jdbc.update("""
+					insert into mural_clamor (pedido_id, usuario_id, trecho, tema, com_nome, status, sinalizado, consentimento_versao,
+					  consentido_em, criado_em, publicado_em, expira_em)
+					values (?, ?, ?, 'familia', false, 'PUBLICADO', false, 'mural-1', ?, ?, ?, ?)""",
+					pedido(autor.id(), "ENVIADA", false), autor.id(), "Clamor numero " + i + " pela familia", em, em, em,
+					java.sql.Timestamp.from(agora.plus(java.time.Duration.ofDays(10))));
+		}
+		var p1 = json(anonimo().get("/api/mural"));
+		assertThat(p1.get("itens").size()).isEqualTo(12);
+		assertThat(p1.get("total").asLong()).isEqualTo(14);
+		assertThat(p1.get("temMais").asBoolean()).isTrue();
+		var ultimo = p1.get("itens").get(11);
+		var p2 = json(anonimo().get("/api/mural?antesDe=" + ultimo.get("publicadoEm").asString() + "&antesId=" + ultimo.get("id").asLong()));
+		assertThat(p2.get("itens").size()).isEqualTo(2);
+		assertThat(p2.get("temMais").asBoolean()).isFalse();
+		assertThat(p2.get("itens").get(1).get("trecho").asString()).isEqualTo("Clamor numero 13 pela familia");
+		assertThat(json(anonimo().get("/api/mural?tema=luto")).get("total").asLong()).isZero();
+	}
+
+	@Test
 	void pedidoDeOutraPessoaE404() throws Exception {
 		var dono = logado(Papel.CLIENTE);
 		var outro = logado(Papel.CLIENTE);

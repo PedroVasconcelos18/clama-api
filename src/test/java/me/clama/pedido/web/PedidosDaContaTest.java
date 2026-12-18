@@ -101,6 +101,22 @@ class PedidosDaContaTest extends PedidoWebTeste {
 	}
 
 	@Test
+	void paginaComLimiteEAntesSemRepetirNemPular() throws Exception {
+		var u = logado();
+		var plano = plano("Simples", 3000);
+		var base = Instant.parse("2026-03-10T12:00:00Z");
+		var ids = new java.util.ArrayList<String>();
+		for (int i = 0; i < 5; i++) ids.addFirst(pedido(u.id(), plano, base.plusSeconds(i)).getId().toString()); // mais recente primeiro
+
+		var p1 = corpo(u.nav().get("/api/conta/pedidos?limite=2"));
+		assertThat(ids(u.nav().get("/api/conta/pedidos?limite=2"))).containsExactly(ids.get(0), ids.get(1));
+		var cursor = p1.get(1).get("criadoEm").asString();
+		assertThat(ids(u.nav().get("/api/conta/pedidos?limite=2&antes=" + cursor))).containsExactly(ids.get(2), ids.get(3));
+		assertThat(ids(u.nav().get("/api/conta/pedidos?limite=50&antes=" + cursor))).containsExactly(ids.get(2), ids.get(3), ids.get(4));
+		assertThat(ids(u.nav().get("/api/conta/pedidos"))).hasSize(5); // sem limite, tudo, como antes
+	}
+
+	@Test
 	void dataInvalidaEIgnorada() throws Exception {
 		var u = logado();
 		pedido(u.id(), plano("Simples", 3000), relogio.instant());

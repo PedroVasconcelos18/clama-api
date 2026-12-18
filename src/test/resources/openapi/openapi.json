@@ -1389,6 +1389,13 @@
           "oracoesHoje" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "temMais" : {
+            "type" : "boolean"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -4929,6 +4936,22 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "antes",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limite",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -5166,6 +5189,22 @@
             "maxLength" : 20,
             "minLength" : 0,
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "antesDe",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "antesId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         } ],
         "responses" : {
