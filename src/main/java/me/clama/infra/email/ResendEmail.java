@@ -38,7 +38,7 @@ public class ResendEmail implements EnviadorDeEmail {
 			throw new IllegalStateException("RESEND_API_KEY ausente: configure clama.email.resend-api-key para enviar e-mail");
 		}
 		var opcoes = CreateEmailOptions.builder().from(remetente).to(email.para()).subject(email.assunto())
-				.text(email.texto()).html(email.html()).replyTo(RESPONDER_PARA).build();
+				.text(email.texto()).html(email.html()).replyTo(email.responderPara() != null ? email.responderPara() : RESPONDER_PARA).build();
 		var requisicao = RequestOptions.builder().setIdempotencyKey(chaveIdempotencia)
 				.timeout(Duration.ofSeconds(10)).build();
 		for (int tentativa = 1;; tentativa++) {

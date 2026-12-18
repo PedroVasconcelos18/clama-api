@@ -818,6 +818,41 @@
         },
         "type" : "object"
       },
+      "MensagemDeContato" : {
+        "properties" : {
+          "assunto" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "consentimento" : {
+            "type" : "boolean"
+          },
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "mensagem" : {
+            "maxLength" : 5000,
+            "minLength" : 10,
+            "type" : "string"
+          },
+          "nome" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "turnstileToken" : {
+            "maxLength" : 2048,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "mensagem", "nome" ],
+        "type" : "object"
+      },
       "MensagemPastoral" : {
         "properties" : {
           "mensagemPastoral" : {
@@ -2145,6 +2180,14 @@
           "valorCentavos" : {
             "format" : "int64",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Resposta" : {
+        "properties" : {
+          "mensagemPastoral" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -4931,6 +4974,34 @@
           }
         },
         "tags" : [ "conta-controller" ]
+      }
+    },
+    "/api/contato" : {
+      "post" : {
+        "operationId" : "enviar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MensagemDeContato"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Resposta"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contato-controller" ]
       }
     },
     "/api/doacoes" : {

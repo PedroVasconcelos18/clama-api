@@ -297,9 +297,10 @@ class RelatorioMensalTest extends PagamentoAdminBase {
 		var tudo = email();
 		assertThat(tudo).doesNotContain("Maria", "Santos", "maria@", "exemplo.com", "52998224725", "Pela família", p.toString())
 				.contains(props.frontendUrl().replaceAll("/+$", "") + "/admin/relatorios");
-		// sem anexo: o e-mail so tem texto e html
+		// sem anexo: o e-mail so tem texto e html (responderPara e o do formulario de contato; aqui fica o padrao)
 		assertThat(java.util.Arrays.stream(me.clama.infra.email.Email.class.getRecordComponents()).map(c -> c.getName()).toList())
-				.containsExactly("para", "assunto", "texto", "html");
+				.containsExactly("para", "assunto", "texto", "html", "responderPara");
+		assertThat(enviado.email().responderPara()).isNull();
 	}
 
 	@Test
