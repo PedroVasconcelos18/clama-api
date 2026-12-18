@@ -29,7 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Mural de intercessao. O trecho e escrito pela pessoa (o pedido cifrado nunca sai daqui), vai a fila do admin e so entao ao
- * ar, por 30 dias. Pedido com risco na triagem de crise nunca entra; sem triagem ainda, espera. Orar exige conta: uma vez por
+ * ar, por 30 dias. Pedido com risco na triagem de crise nunca entra; sem triagem (pedido de antes da triagem, ou triagem que
+ * falhou) entra sinalizado, para o admin ler com atencao. Orar exige conta: uma vez por
  * clamor, com uma das frases prontas ou sem frase. O autor ve quantas oracoes e quais frases, nunca quem mandou.
  */
 @Service
@@ -46,7 +47,6 @@ public class Mural {
 	static final String TRECHO_LONGO = "O texto do mural pode ter até 600 caracteres. Encurte um pouco, por favor.";
 	static final String NAO_ENCONTRADO = "Não encontramos esse clamor.";
 	static final String CEDO = "Seu clamor pode ir ao mural assim que a sua oração estiver pronta.";
-	static final String EM_TRIAGEM = "Ainda estamos cuidando do seu pedido. Tente de novo daqui a pouco.";
 	public static final String RISCO = "Neste momento, preferimos não levar este clamor ao mural. Se você estiver passando por um momento difícil, o CVV atende 24 horas pelo 188, de graça.";
 	static final String JA_ENVIADO = "Este clamor já está no mural ou aguardando a nossa leitura.";
 	static final String PROPRIO = "Este clamor é seu. Que tal orar por outra pessoa?";
@@ -151,7 +151,7 @@ public class Mural {
 	// --- autor ---
 
 	/**
-	 * Abre o clamor do pedido ao mural (fila do admin). So o dono, com a oracao pronta e a triagem sem risco. Um recusado pode
+	 * Abre o clamor do pedido ao mural (fila do admin). So o dono, com a oracao pronta e sem risco na triagem. Um recusado pode
 	 * ser reenviado (a linha velha sai); pendente ou no ar: 409.
 	 */
 	@Transactional
@@ -165,7 +165,6 @@ public class Mural {
 		var p = pedidos.paraMural(pedidoId).filter(x -> x.dono() != null && x.dono() == usuario).orElseThrow(Mural::naoEncontrado);
 		if (Boolean.TRUE.equals(p.risco())) throw new ErroDeNegocio(HttpStatus.CONFLICT, "mural_risco", "Pedido com risco.", RISCO);
 		if (!COM_ORACAO.contains(p.status())) throw new ErroDeNegocio(HttpStatus.CONFLICT, "mural_cedo", "Sem oracao ainda.", CEDO);
-		if (p.risco() == null) throw new ErroDeNegocio(HttpStatus.CONFLICT, "mural_triagem", "Pedido sem triagem.", EM_TRIAGEM);
 		jdbc.sql("delete from mural_clamor where pedido_id = :p and status = 'RECUSADO'").param("p", pedidoId).update();
 		var agora = agora();
 		var id = jdbc.sql("""
@@ -173,7 +172,7 @@ public class Mural {
 				values (:p, :u, :t, :tema, :nome, 'PENDENTE', :sinal, :versao, :agora, :agora)
 				on conflict (pedido_id) do nothing returning id""")
 				.param("p", pedidoId).param("u", usuario).param("t", texto).param("tema", p.tema()).param("nome", comNome)
-				.param("sinal", sinalizado(texto)).param("versao", CONSENTIMENTO).param("agora", agora)
+				.param("sinal", p.risco() == null || sinalizado(texto)).param("versao", CONSENTIMENTO).param("agora", agora)
 				.query(Long.class).optional()
 				.orElseThrow(() -> new ErroDeNegocio(HttpStatus.CONFLICT, "mural_ja_enviado", "Ja no mural.", JA_ENVIADO));
 		return new MeuClamor(id, pedidoId, "PENDENTE", texto, comNome, null, null, null, 0, Map.of());

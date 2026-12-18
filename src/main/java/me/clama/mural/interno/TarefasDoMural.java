@@ -1,8 +1,10 @@
 package me.clama.mural.interno;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import me.clama.infra.alerta.AlertaAoAdmin;
 import me.clama.infra.email.EnviadorDeEmail;
@@ -21,8 +23,9 @@ class TarefasDoMural {
 	private TarefasDoMural() {}
 
 	/**
-	 * {@code alerta-mural}, as 08:05: quantos clamores esperam moderacao. Sem o texto (alerta sem PII): o admin le no
-	 * admin. Fila vazia nao envia; a chave do dia deixa a Resend descartar um segundo envio.
+	 * {@code alerta-mural}, de hora em hora (aos 5 minutos): quantos clamores esperam moderacao, quando chegou clamor novo na
+	 * ultima hora; as 08:05, o resumo da fila mesmo sem novidade (pega os denunciados). Sem o texto (alerta sem PII): o admin
+	 * le no admin. A chave da hora deixa a Resend descartar um segundo envio.
 	 */
 	@Component
 	static class Alerta extends TarefaRecorrente {
@@ -34,7 +37,7 @@ class TarefasDoMural {
 		private final Clock relogio;
 
 		Alerta(JdbcClient jdbc, ModelosDeEmail modelos, EnviadorDeEmail enviador, AlertaAoAdmin.Props props, Clock relogio) {
-			super("alerta-mural", "0 5 8 * * *");
+			super("alerta-mural", "0 5 * * * *");
 			this.jdbc = jdbc;
 			this.modelos = modelos;
 			this.enviador = enviador;
@@ -44,16 +47,21 @@ class TarefasDoMural {
 
 		@Override
 		protected String executar(boolean dryRun) {
+			var agora = relogio.instant();
+			var hora = agora.atZone(FUSO).truncatedTo(ChronoUnit.HOURS);
 			var c = jdbc.sql("""
-					select count(*) as total, count(*) filter (where sinalizado) as sinalizados, count(*) filter (where denunciado) as denunciados
+					select count(*) as total, count(*) filter (where sinalizado) as sinalizados, count(*) filter (where denunciado) as denunciados,
+					  count(*) filter (where criado_em > :desde) as novos
 					from mural_clamor where status = 'PENDENTE'""")
-					.query((rs, n) -> new long[] { rs.getLong(1), rs.getLong(2), rs.getLong(3) }).single();
+					.param("desde", OffsetDateTime.ofInstant(agora.minus(Duration.ofHours(1)), ZoneOffset.UTC))
+					.query((rs, n) -> new long[] { rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4) }).single();
 			if (c[0] == 0) return "fila do mural vazia, nada enviado";
+			if (c[3] == 0 && hora.getHour() != 8) return "nada novo na fila do mural, nada enviado";
 			var resumo = "Mural: " + c[0] + " clamor(es) aguardando moderação (" + c[1] + " sinalizado(s), " + c[2] + " denunciado(s))";
 			if (dryRun) return resumo + ", nada enviado (simulação)";
 			var link = props.frontendUrl().replaceAll("/+$", "") + "/admin/mural";
 			enviador.enviar(modelos.montar(props.emailAdmin(), resumo, "alerta_mural", Map.of("resumo", resumo, "link", link)),
-					"alerta-mural/" + relogio.instant().atZone(FUSO).toLocalDate());
+					"alerta-mural/" + hora.toLocalDateTime());
 			LOG.info("alerta-mural: enviado ({} pendente(s))", c[0]);
 			return "resumo enviado: " + resumo;
 		}

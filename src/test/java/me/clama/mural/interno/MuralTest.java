@@ -39,6 +39,9 @@ class MuralTest {
 	@Autowired Clock relogio;
 	@Autowired TarefasDoMural.Purga purga;
 	@Autowired TarefasDoMural.Levar levar;
+	@Autowired org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
+	@Autowired me.clama.infra.email.ModelosDeEmail modelos;
+	@Autowired me.clama.infra.alerta.AlertaAoAdmin.Props props;
 
 	record Logado(Navegador nav, Long id) {}
 
@@ -201,10 +204,40 @@ class MuralTest {
 	}
 
 	@Test
-	void pedidoSemTriagemOuSemOracaoEspera() throws Exception {
+	void pedidoSemOracaoEspera() throws Exception {
 		var autor = logado(Papel.CLIENTE);
-		assertThat(json(publicar(autor, pedido(autor.id(), "ENVIADA", null), false)).get("codigo").asString()).isEqualTo("mural_triagem");
 		assertThat(json(publicar(autor, pedido(autor.id(), "AGUARDANDO_PAGAMENTO", false), false)).get("codigo").asString()).isEqualTo("mural_cedo");
+	}
+
+	/** Pedido de antes da triagem (ou triagem que falhou): vai a fila, sinalizado, em vez de "tente de novo" para sempre. */
+	@Test
+	void pedidoSemTriagemVaiAFilaSinalizado() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var res = publicar(autor, pedido(autor.id(), "ENVIADA", null), false);
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(201);
+		assertThat(jdbc.queryForObject("select sinalizado from mural_clamor", Boolean.class)).isTrue();
+	}
+
+	@Test
+	void alertaDoMuralSaiNaHoraQuandoChegaClamorEAsOitoComOResumo() throws Exception {
+		var autor = logado(Papel.CLIENTE);
+		var chegou = Instant.parse("2026-12-18T12:25:00Z"); // 09:25 em Sao Paulo
+		jdbc.update("""
+				insert into mural_clamor (pedido_id, usuario_id, trecho, tema, com_nome, status, sinalizado, consentimento_versao, consentido_em, criado_em)
+				values (?, ?, 'Pela minha família, por favor', 'familia', false, 'PENDENTE', false, 'mural-1', ?, ?)""",
+				pedido(autor.id(), "ENVIADA", false), autor.id(), java.sql.Timestamp.from(chegou), java.sql.Timestamp.from(chegou));
+		var caixa = new me.clama.CaixaDeSaidaEmMemoria();
+		java.util.function.Function<String, String> rodarAs = iso -> new TarefasDoMural.Alerta(jdbcClient, modelos, caixa, props,
+				Clock.fixed(Instant.parse(iso), java.time.ZoneOffset.UTC)).executar(false);
+
+		assertThat(rodarAs.apply("2026-12-18T13:05:00Z")).startsWith("resumo enviado: Mural: 1 clamor"); // 10:05, chegou ha 40 min
+		assertThat(caixa.enviados()).singleElement().satisfies(e -> {
+			assertThat(e.email().para()).isEqualTo(props.emailAdmin());
+			assertThat(e.chave()).isEqualTo("alerta-mural/2026-12-18T10:00");
+		});
+		assertThat(rodarAs.apply("2026-12-18T14:05:00Z")).isEqualTo("nada novo na fila do mural, nada enviado"); // 11:05
+		assertThat(rodarAs.apply("2026-12-19T11:05:00Z")).startsWith("resumo enviado"); // 08:05 do dia seguinte
+		assertThat(caixa.enviados()).hasSize(2);
 	}
 
 	@Test
